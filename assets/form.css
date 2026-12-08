@@ -1,0 +1,109 @@
+/*
+ * Famly CRM public forms.
+ *
+ * Styled to match The Working Mums Club's existing forms: bold serif labels,
+ * white pill-shaped inputs, round orange checkboxes and a green pill button
+ * with a heavy black outline. Fonts are the ones the site's theme already
+ * loads; elsewhere they fall back to the theme's own font.
+ *
+ * To re-skin for another site, override the variables on .fcrm.
+ */
+.fcrm {
+	--fcrm-accent: #ff8e00;
+	--fcrm-button: #b5cc8c;
+	--fcrm-ink: #000;
+	--fcrm-text: #666;
+	--fcrm-field: #fff;
+	--fcrm-line: #ccc;
+	--fcrm-error: #c62828;
+	--fcrm-label-font: bogart, Georgia, serif;
+	--fcrm-heading-font: "Bowlby One", "Arial Black", sans-serif;
+	--fcrm-body-font: "Instrument Sans", sans-serif;
+	max-width: 880px;
+	color: var(--fcrm-ink);
+	font-family: var(--fcrm-body-font);
+}
+
+.fcrm-form fieldset.fcrm-group { border: 0; margin: 0 0 40px; padding: 0; min-width: 0; }
+.fcrm-form legend { font-family: var(--fcrm-heading-font); font-size: 24px; line-height: 1.2; letter-spacing: 1px; text-transform: uppercase; padding: 0; margin: 0 0 20px; }
+
+.fcrm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 2%; }
+.fcrm-field { display: flex; flex-direction: column; min-width: 0; }
+.fcrm-field[hidden] { display: none; }
+.fcrm-field--wide { grid-column: 1 / -1; }
+
+.fcrm-label, .fcrm-field > label { font-family: var(--fcrm-label-font); font-size: 18px; font-weight: 700; line-height: 1.3; margin: 0 0 4px; color: var(--fcrm-ink); }
+.fcrm-req { color: var(--fcrm-accent); font-size: 13px; }
+
+.fcrm-field input:not([type="checkbox"]),
+.fcrm-field select,
+.fcrm-field textarea {
+	width: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 16px;
+	border: 1px solid transparent;
+	border-radius: 30px;
+	background-color: var(--fcrm-field);
+	color: var(--fcrm-text);
+	font-family: var(--fcrm-body-font);
+	font-size: 15px;
+	line-height: 1.4;
+	box-shadow: none;
+}
+.fcrm-field textarea { border-color: var(--fcrm-line); min-height: 140px; resize: vertical; }
+.fcrm-field select {
+	-webkit-appearance: none;
+	appearance: none;
+	padding-right: 40px;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23333333' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+	background-repeat: no-repeat;
+	background-position: calc(100% - 16px) center;
+}
+.fcrm-field input:not([type="checkbox"]):focus,
+.fcrm-field select:focus,
+.fcrm-field textarea:focus { outline: 2px solid var(--fcrm-ink); outline-offset: 1px; }
+
+/* Round checkboxes. */
+.fcrm-choices { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.fcrm-choice { position: relative; display: block; }
+.fcrm-choice input[type="checkbox"] { position: absolute; opacity: 0; width: 30px; height: 30px; margin: 0; left: 0; top: 0; cursor: pointer; }
+.fcrm-choice label { position: relative; display: flex; align-items: center; min-height: 30px; padding-left: 45px; margin: 0; cursor: pointer; font-family: var(--fcrm-body-font); font-size: 15px; font-weight: 400; line-height: 1.4; }
+.fcrm-choice label::before { content: ""; position: absolute; left: 0; top: 0; width: 30px; height: 30px; box-sizing: border-box; border: 2px solid var(--fcrm-ink); border-radius: 50%; background: #fff; transition: background .2s; }
+.fcrm-choice input:checked + label::before { background: var(--fcrm-accent); }
+.fcrm-choice input:checked + label::after { content: ""; position: absolute; left: 10px; top: 6px; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.fcrm-choice input:focus-visible + label::before { outline: 2px solid var(--fcrm-ink); outline-offset: 2px; }
+
+.fcrm-consent { margin: 0 0 30px; }
+.fcrm-hint { margin: -10px 0 20px; font-size: 15px; }
+.fcrm-subhead { font-family: var(--fcrm-label-font); font-size: 20px; margin: 36px 0 16px; }
+.fcrm-subhead + .fcrm-hint { margin-top: -8px; }
+
+.fcrm-actions { margin: 0; }
+.fcrm-submit {
+	display: inline-block;
+	padding: 18px 30px 16px;
+	border: 3px solid var(--fcrm-ink);
+	border-radius: 50px;
+	background: var(--fcrm-button);
+	color: var(--fcrm-ink);
+	font-family: var(--fcrm-label-font);
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1;
+	cursor: pointer;
+	transition: opacity .2s;
+}
+.fcrm-submit:hover, .fcrm-submit:focus-visible { opacity: .8; }
+
+.fcrm-error { color: var(--fcrm-error); font-size: 14px; margin-top: 6px; }
+.fcrm-field--error input:not([type="checkbox"]), .fcrm-field--error select, .fcrm-field--error textarea { border-color: var(--fcrm-error); }
+.fcrm-alert, .fcrm-success { padding: 16px 22px; border: 2px solid var(--fcrm-ink); border-radius: 30px; background: #fff; margin: 0 0 30px; font-size: 16px; }
+.fcrm-alert { border-color: var(--fcrm-error); }
+.fcrm-success { font-family: var(--fcrm-label-font); font-weight: 700; font-size: 18px; }
+.fcrm-hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+
+@media (max-width: 640px) {
+	.fcrm-grid { grid-template-columns: 1fr; gap: 22px; }
+	.fcrm-form legend { font-size: 20px; }
+}
