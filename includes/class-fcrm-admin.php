@@ -439,7 +439,7 @@ class FCRM_Admin {
 										<?php
 										printf(
 											/* translators: %s: link to settings */
-											esc_html__( 'To ask the parent for the rest of their details, put the [famly_registration_form] shortcode on a page and choose that page in %s.', 'famly-crm' ),
+											esc_html__( 'To ask the parent for the rest of their details, put the [fcrm_registration_form] shortcode on a page and choose that page in %s.', 'famly-crm' ),
 											'<a href="' . esc_url( admin_url( 'admin.php?page=fcrm-settings' ) ) . '">' . esc_html__( 'Settings', 'famly-crm' ) . '</a>'
 										);
 										?>
@@ -609,8 +609,8 @@ class FCRM_Admin {
 				<?php settings_fields( 'fcrm_settings' ); ?>
 
 				<h2><?php esc_html_e( 'Enquiry form', 'famly-crm' ); ?></h2>
-				<p><code>[famly_enquiry_form]</code> <?php esc_html_e( 'is the short first-contact form. Put it on the page where parents enquire.', 'famly-crm' ); ?><br>
-				<code>[famly_registration_form]</code> <?php esc_html_e( 'is the full form that collects the rest of the family\'s details. Put it on its own page and choose that page below.', 'famly-crm' ); ?></p>
+				<p><code>[fcrm_enquiry_form]</code> <?php esc_html_e( 'is the short first-contact form. Put it on the page where parents enquire.', 'famly-crm' ); ?><br>
+				<code>[fcrm_registration_form]</code> <?php esc_html_e( 'is the full form that collects the rest of the family\'s details. Put it on its own page and choose that page below.', 'famly-crm' ); ?></p>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="fcrm-reg-page"><?php esc_html_e( 'Registration page', 'famly-crm' ); ?></label></th>
@@ -626,7 +626,7 @@ class FCRM_Admin {
 								)
 							);
 							?>
-							<p class="description"><?php esc_html_e( 'The page holding [famly_registration_form]. Each enquiry gets a personal link to it that you can email to the parent.', 'famly-crm' ); ?></p>
+							<p class="description"><?php esc_html_e( 'The page holding [fcrm_registration_form]. Each enquiry gets a personal link to it that you can email to the parent.', 'famly-crm' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -653,7 +653,7 @@ class FCRM_Admin {
 				</table>
 
 				<h2><?php esc_html_e( 'Tours', 'famly-crm' ); ?></h2>
-				<p><code>[famly_tour_booking]</code> <?php esc_html_e( 'shows the free tour times. Put it on its own page and choose that page below. Parents reach it from a personal link.', 'famly-crm' ); ?></p>
+				<p><code>[fcrm_tour_booking]</code> <?php esc_html_e( 'shows the free tour times. Put it on its own page and choose that page below. Parents reach it from a personal link.', 'famly-crm' ); ?></p>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="fcrm-tour-page"><?php esc_html_e( 'Tour booking page', 'famly-crm' ); ?></label></th>

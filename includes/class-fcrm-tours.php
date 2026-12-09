@@ -1,6 +1,6 @@
 <?php
 /**
- * Tour booking: [famly_tour_booking]
+ * Tour booking: [fcrm_tour_booking]
  *
  * A parent reaches the booking page from their personal link, either straight
  * after sending the enquiry form or from an email staff send. Free times come
@@ -17,7 +17,7 @@ class FCRM_Tours {
 	private static $error = '';
 
 	public static function init() {
-		add_shortcode( 'famly_tour_booking', array( __CLASS__, 'shortcode' ) );
+		add_shortcode( 'fcrm_tour_booking', array( __CLASS__, 'shortcode' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 	}
 

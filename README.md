@@ -4,10 +4,10 @@ A WordPress plugin for the start of a nursery's customer pipeline. It collects e
 
 ## How it works
 
-1. **Enquiry.** A parent fills in the short form (`[famly_enquiry_form]`): child, contact details, start date, funded childcare, days wanted.
+1. **Enquiry.** A parent fills in the short form (`[fcrm_enquiry_form]`): child, contact details, start date, funded childcare, days wanted.
 2. **Pipeline.** The enquiry appears under **Enquiries** in wp-admin. Staff move it through stages (New, Contacted, Visit booked, Waiting list, Place offered, Accepted, Lost) and add notes.
-3. **Tour.** Straight after enquiring, or from a link staff email, the parent picks a free time (`[famly_tour_booking]`). Free times come from Google Calendar and the booking is added to it.
-4. **Full details.** Staff email the parent a personal, single-use link to the full form (`[famly_registration_form]`), which collects the rest: health, doctor, both parents and the bill payer.
+3. **Tour.** Straight after enquiring, or from a link staff email, the parent picks a free time (`[fcrm_tour_booking]`). Free times come from Google Calendar and the booking is added to it.
+4. **Full details.** Staff email the parent a personal, single-use link to the full form (`[fcrm_registration_form]`), which collects the rest: health, doctor, both parents and the bill payer.
 5. **Export.** Staff tick the enquiries they want and choose **Download Famly CSV**, then upload the file in Famly.
 
 Room, bank details and Direct Debit are managed in Famly, so the plugin does not collect them. Their columns are in the CSV, empty, so the file still matches Famly's template.
@@ -15,7 +15,7 @@ Room, bank details and Direct Debit are managed in Famly, so the plugin does not
 ## Setup
 
 1. Install and activate the plugin.
-2. Put `[famly_enquiry_form]`, `[famly_tour_booking]` and `[famly_registration_form]` each on its own page.
+2. Put `[fcrm_enquiry_form]`, `[fcrm_tour_booking]` and `[fcrm_registration_form]` each on its own page.
 3. In **Enquiries > Settings**, choose the tour and registration pages.
 
 ## Tour booking and Google Calendar

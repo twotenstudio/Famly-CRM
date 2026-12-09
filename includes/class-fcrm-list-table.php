@@ -101,7 +101,7 @@ class FCRM_List_Table extends WP_List_Table {
 	}
 
 	public function no_items() {
-		esc_html_e( 'No enquiries found. Add the [famly_enquiry_form] shortcode to a page to start collecting them.', 'famly-crm' );
+		esc_html_e( 'No enquiries found. Add the [fcrm_enquiry_form] shortcode to a page to start collecting them.', 'famly-crm' );
 	}
 
 	protected function column_cb( $item ) {

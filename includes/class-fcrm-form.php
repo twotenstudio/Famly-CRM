@@ -2,8 +2,8 @@
 /**
  * The public forms.
  *
- * [famly_enquiry_form]       The short first-contact form. Starts the pipeline.
- * [famly_registration_form]  The full form: the rest of the family's details.
+ * [fcrm_enquiry_form]       The short first-contact form. Starts the pipeline.
+ * [fcrm_registration_form]  The full form: the rest of the family's details.
  *                            Opened from a personal link it completes an
  *                            existing enquiry; opened directly it creates one.
  */
@@ -21,8 +21,8 @@ class FCRM_Form {
 	private static $values = array();
 
 	public static function init() {
-		add_shortcode( 'famly_enquiry_form', array( __CLASS__, 'enquiry_shortcode' ) );
-		add_shortcode( 'famly_registration_form', array( __CLASS__, 'registration_shortcode' ) );
+		add_shortcode( 'fcrm_enquiry_form', array( __CLASS__, 'enquiry_shortcode' ) );
+		add_shortcode( 'fcrm_registration_form', array( __CLASS__, 'registration_shortcode' ) );
 		add_action( 'template_redirect', array( __CLASS__, 'handle' ) );
 	}
 
