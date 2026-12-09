@@ -255,7 +255,7 @@ class FCRM_DB {
 			array_push( $params, $like, $like, $like, $like );
 		}
 
-		$sortable = array( 'created_at', 'child_last_name', 'start_date', 'status', 'room', 'exported_at' );
+		$sortable = array( 'created_at', 'child_last_name', 'start_date', 'status', 'exported_at' );
 		$orderby  = in_array( $args['orderby'], $sortable, true ) ? $args['orderby'] : 'created_at';
 		$order    = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
 		$where    = implode( ' AND ', $where );

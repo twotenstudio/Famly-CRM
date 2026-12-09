@@ -28,15 +28,17 @@ class FCRM_Fields {
 	}
 
 	/**
-	 * All fields, keyed by storage key, in Famly template column order.
+	 * Every column of Famly's import template, keyed by storage key, in
+	 * template order. The export writes all of them so the file matches.
 	 *
 	 * Flags:
-	 *  - required:       required on the public form.
-	 *  - famly_required: marked (*) in the Famly template; must be set before export.
+	 *  - required:       required on the public registration form.
+	 *  - famly_required: marked (*) in the Famly template.
 	 *  - staff:          filled in by nursery staff in the back end, never shown to parents.
-	 *  - bank:           bank detail; hidden from the public form when that setting is off.
+	 *  - famly_only:     managed inside Famly (room, bank details, Direct Debit).
+	 *                    Not collected here; exported as an empty column.
 	 */
-	public static function all() {
+	public static function template() {
 		static $fields = null;
 		if ( null !== $fields ) {
 			return $fields;
@@ -73,7 +75,7 @@ class FCRM_Fields {
 			'child_first_name'       => array( 'header' => 'Child - First Name (*)', 'label' => __( 'First name', 'famly-crm' ), 'type' => 'text', 'group' => 'child', 'required' => true, 'famly_required' => true ),
 			'child_last_name'        => array( 'header' => 'Child - Last Name (*)', 'label' => __( 'Last name', 'famly-crm' ), 'type' => 'text', 'group' => 'child', 'required' => true, 'famly_required' => true ),
 			'gender'                 => array( 'header' => 'Gender (M/F)', 'label' => __( 'Gender', 'famly-crm' ), 'type' => 'select', 'group' => 'child', 'options' => array( 'M' => __( 'Male', 'famly-crm' ), 'F' => __( 'Female', 'famly-crm' ) ) ),
-			'room'                   => array( 'header' => 'Room (*)', 'label' => __( 'Room', 'famly-crm' ), 'type' => 'room', 'group' => 'child', 'famly_required' => true, 'staff' => true ),
+			'room'                   => array( 'header' => 'Room (*)', 'label' => __( 'Room', 'famly-crm' ), 'type' => 'text', 'group' => 'child', 'famly_only' => true ),
 			'birthday'               => array( 'header' => 'Birthday (*)', 'label' => __( 'Date of birth', 'famly-crm' ), 'type' => 'date', 'group' => 'child', 'required' => true, 'famly_required' => true ),
 			'nationality'            => array( 'header' => 'Nationality', 'label' => __( 'Nationality', 'famly-crm' ), 'type' => 'text', 'group' => 'child' ),
 			'language'               => array( 'header' => 'Language', 'label' => __( 'Main language', 'famly-crm' ), 'type' => 'text', 'group' => 'child' ),
@@ -131,17 +133,30 @@ class FCRM_Fields {
 			'billpayer_phone'             => array( 'header' => 'Bill Payer - Phone', 'label' => __( 'Phone', 'famly-crm' ), 'type' => 'tel', 'group' => 'billpayer' ),
 			'billpayer_billing_reference' => array( 'header' => 'Bill Payer - Billing Reference', 'label' => __( 'Billing reference', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'staff' => true ),
 			'billpayer_note'              => array( 'header' => 'Bill Payer - Note', 'label' => __( 'Bill payer note', 'famly-crm' ), 'type' => 'textarea', 'group' => 'billpayer', 'staff' => true ),
-			'billpayer_account_name'      => array( 'header' => 'Bill Payer - Account Name', 'label' => __( 'Name on account', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'bank' => true ),
-			'billpayer_account_number'    => array( 'header' => 'Bill Payer - Account Number', 'label' => __( 'Account number', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'bank' => true ),
-			'billpayer_sort_code'         => array( 'header' => 'Bill Payer - Sort Code', 'label' => __( 'Sort code', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'bank' => true ),
-			'billpayer_iban'              => array( 'header' => 'Bill Payer - IBAN', 'label' => __( 'IBAN', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'bank' => true ),
-			'billpayer_bic'               => array( 'header' => 'Bill Payer - BIC', 'label' => __( 'BIC', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'bank' => true ),
-			'billpayer_mandate_id'        => array( 'header' => 'Bill Payer - Mandate ID', 'label' => __( 'Mandate ID', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'staff' => true ),
-			'billpayer_signature_date'    => array( 'header' => 'Bill Payer - Signature Date', 'label' => __( 'Mandate signature date', 'famly-crm' ), 'type' => 'date', 'group' => 'billpayer', 'staff' => true ),
-			'billpayer_direct_debit'      => array( 'header' => 'Bill Payer - Direct Debit', 'label' => __( 'Pay by Direct Debit?', 'famly-crm' ), 'type' => 'select', 'group' => 'billpayer', 'options' => $yes_no, 'bank' => true ),
+			'billpayer_account_name'      => array( 'header' => 'Bill Payer - Account Name', 'label' => __( 'Name on account', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_account_number'    => array( 'header' => 'Bill Payer - Account Number', 'label' => __( 'Account number', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_sort_code'         => array( 'header' => 'Bill Payer - Sort Code', 'label' => __( 'Sort code', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_iban'              => array( 'header' => 'Bill Payer - IBAN', 'label' => __( 'IBAN', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_bic'               => array( 'header' => 'Bill Payer - BIC', 'label' => __( 'BIC', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_mandate_id'        => array( 'header' => 'Bill Payer - Mandate ID', 'label' => __( 'Mandate ID', 'famly-crm' ), 'type' => 'text', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_signature_date'    => array( 'header' => 'Bill Payer - Signature Date', 'label' => __( 'Mandate signature date', 'famly-crm' ), 'type' => 'date', 'group' => 'billpayer', 'famly_only' => true ),
+			'billpayer_direct_debit'      => array( 'header' => 'Bill Payer - Direct Debit', 'label' => __( 'Pay by Direct Debit?', 'famly-crm' ), 'type' => 'select', 'group' => 'billpayer', 'options' => $yes_no, 'famly_only' => true ),
 		);
 
 		return $fields;
+	}
+
+	/**
+	 * The Famly columns this plugin collects: the template minus the ones
+	 * that are managed inside Famly.
+	 */
+	public static function all() {
+		return array_filter(
+			self::template(),
+			function ( $def ) {
+				return empty( $def['famly_only'] );
+			}
+		);
 	}
 
 	/**
@@ -248,15 +263,10 @@ class FCRM_Fields {
 	 * Fields shown on the full registration form.
 	 */
 	public static function public_fields() {
-		$collect_bank = FCRM_Settings::get( 'collect_bank' );
-
 		return array_filter(
 			self::all(),
-			function ( $def ) use ( $collect_bank ) {
-				if ( ! empty( $def['staff'] ) ) {
-					return false;
-				}
-				return $collect_bank || empty( $def['bank'] );
+			function ( $def ) {
+				return empty( $def['staff'] );
 			}
 		);
 	}
@@ -295,13 +305,6 @@ class FCRM_Fields {
 		$clean = array();
 		foreach ( $allowed as $key => $def ) {
 			$clean[ $key ] = isset( $input[ $key ] ) ? self::sanitize( $def, $input[ $key ] ) : '';
-		}
-
-		if ( ! empty( $clean['billpayer_iban'] ) ) {
-			$clean['billpayer_iban'] = strtoupper( preg_replace( '/\s+/', '', $clean['billpayer_iban'] ) );
-		}
-		if ( ! empty( $clean['billpayer_bic'] ) ) {
-			$clean['billpayer_bic'] = strtoupper( preg_replace( '/\s+/', '', $clean['billpayer_bic'] ) );
 		}
 
 		return $clean;
@@ -372,18 +375,6 @@ class FCRM_Fields {
 		$id   = 'fcrm-' . str_replace( '_', '-', $key );
 		$name = 'fcrm[' . $key . ']';
 		$req  = $required ? ' required' : '';
-
-		if ( 'room' === $def['type'] ) {
-			$rooms = FCRM_Settings::rooms();
-			if ( ! $rooms ) {
-				return sprintf( '<input type="text" id="%s" name="%s" value="%s" maxlength="200" class="regular-text">', esc_attr( $id ), esc_attr( $name ), esc_attr( $value ) );
-			}
-			if ( '' !== $value && ! in_array( $value, $rooms, true ) ) {
-				$rooms[] = $value;
-			}
-			$def['options'] = array_combine( $rooms, $rooms );
-			$def['type']    = 'select';
-		}
 
 		switch ( $def['type'] ) {
 			case 'checkboxes':

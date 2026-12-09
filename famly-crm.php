@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Famly CRM
  * Description:       Captures nursery enquiries in the shape of Famly's child import template, tracks them through a simple pipeline, and exports selected enquiries as a Famly-ready CSV.
- * Version:           1.0.0
+ * Version:           1.0.1
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            TwoTen Studio
@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FCRM_VERSION', '1.0.0' );
+define( 'FCRM_VERSION', '1.0.1' );
 define( 'FCRM_DB_VERSION', '2' );
 define( 'FCRM_FILE', __FILE__ );
 define( 'FCRM_DIR', plugin_dir_path( __FILE__ ) );
@@ -36,7 +36,7 @@ register_activation_hook( __FILE__, array( 'FCRM_DB', 'install' ) );
 /**
  * Capability needed to see and manage enquiries.
  *
- * Enquiries hold children's health details and bank details, so this defaults
+ * Enquiries hold children's health details, so this defaults
  * to administrators only. Use the filter to open it to another role.
  */
 function fcrm_capability() {

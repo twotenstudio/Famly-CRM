@@ -16,7 +16,7 @@ class FCRM_Export {
 	const BOM = "\xEF\xBB\xBF";
 
 	public static function headers() {
-		return array_column( FCRM_Fields::all(), 'header' );
+		return array_column( FCRM_Fields::template(), 'header' );
 	}
 
 	/**
@@ -24,7 +24,7 @@ class FCRM_Export {
 	 */
 	public static function row( $data ) {
 		$row = array();
-		foreach ( FCRM_Fields::all() as $key => $def ) {
+		foreach ( FCRM_Fields::template() as $key => $def ) {
 			$value = isset( $data[ $key ] ) ? (string) $data[ $key ] : '';
 
 			if ( 'date' === $def['type'] && preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m ) ) {

@@ -29,7 +29,6 @@ class FCRM_List_Table extends WP_List_Table {
 			'child'       => __( 'Child', 'famly-crm' ),
 			'parent'      => __( 'Parent / carer', 'famly-crm' ),
 			'start_date'  => __( 'Start date', 'famly-crm' ),
-			'room'        => __( 'Room', 'famly-crm' ),
 			'status'      => __( 'Stage', 'famly-crm' ),
 			'details'     => __( 'Details', 'famly-crm' ),
 			'created_at'  => __( 'Received', 'famly-crm' ),
@@ -41,7 +40,6 @@ class FCRM_List_Table extends WP_List_Table {
 		return array(
 			'child'       => array( 'child_last_name', false ),
 			'start_date'  => array( 'start_date', false ),
-			'room'        => array( 'room', false ),
 			'status'      => array( 'status', false ),
 			'created_at'  => array( 'created_at', true ),
 			'exported_at' => array( 'exported_at', true ),
@@ -145,10 +143,6 @@ class FCRM_List_Table extends WP_List_Table {
 
 	protected function column_details( $item ) {
 		return $item->registered_at ? esc_html__( 'Full details', 'famly-crm' ) : '<span class="fcrm-muted">' . esc_html__( 'Enquiry only', 'famly-crm' ) . '</span>';
-	}
-
-	protected function column_room( $item ) {
-		return $item->room ? esc_html( $item->room ) : '<span class="fcrm-muted">' . esc_html__( 'Not set', 'famly-crm' ) . '</span>';
 	}
 
 	protected function column_default( $item, $column_name ) {

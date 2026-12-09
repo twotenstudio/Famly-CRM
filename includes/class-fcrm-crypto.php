@@ -2,7 +2,7 @@
 /**
  * Encryption at rest for enquiry data.
  *
- * Enquiries include children's health details and bank details. They are
+ * Enquiries include children's health details. They are
  * stored encrypted so a database dump or SQL injection elsewhere on the site
  * does not expose them in plain text.
  *

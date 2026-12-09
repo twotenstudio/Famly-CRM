@@ -3,7 +3,7 @@
  * The public forms.
  *
  * [famly_enquiry_form]       The short first-contact form. Starts the pipeline.
- * [famly_registration_form]  The full form: every detail Famly's import needs.
+ * [famly_registration_form]  The full form: the rest of the family's details.
  *                            Opened from a personal link it completes an
  *                            existing enquiry; opened directly it creates one.
  */
@@ -221,7 +221,7 @@ class FCRM_Form {
 
 	/**
 	 * Tell the nursery something arrived. The email deliberately carries no
-	 * health or bank details; staff read those in the back end.
+	 * health details; staff read those in the back end.
 	 */
 	private static function notify( $id, $data, $type, $existing ) {
 		$to = FCRM_Settings::get( 'notify_email' );
@@ -388,12 +388,7 @@ class FCRM_Form {
 				echo '</select></div>';
 			}
 
-			$bank_started = false;
 			foreach ( $group_fields as $key => $def ) {
-				if ( ! empty( $def['bank'] ) && ! $bank_started ) {
-					$bank_started = true;
-					echo '</div><h4 class="fcrm-subhead">' . esc_html__( 'Bank details for Direct Debit', 'famly-crm' ) . '</h4><p class="fcrm-hint">' . esc_html__( 'Optional. You can give these later if you prefer.', 'famly-crm' ) . '</p><div class="fcrm-grid">';
-				}
 				if ( 'parent2_address' === $key ) {
 					printf(
 						'<div class="fcrm-field fcrm-field--wide"><span class="fcrm-choice"><input type="checkbox" id="fcrm-parent2-same-address" name="fcrm_parent2_same_address" value="1"%s><label for="fcrm-parent2-same-address">%s</label></span></div>',

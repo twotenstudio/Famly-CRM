@@ -202,7 +202,7 @@ class FCRM_Admin {
 			<a href="<?php echo esc_url( self::list_url( array( 'action' => 'edit' ) ) ); ?>" class="page-title-action"><?php esc_html_e( 'Add enquiry', 'famly-crm' ); ?></a>
 			<hr class="wp-header-end">
 			<?php self::show_notice(); ?>
-			<p class="description"><?php esc_html_e( 'Tick the enquiries you want, choose "Download Famly CSV" and press Apply. Upload the file in Famly under Children > Import.', 'famly-crm' ); ?></p>
+			<p class="description"><?php esc_html_e( 'Tick the enquiries you want, choose "Download Famly CSV" and press Apply, then upload the file in Famly. Room and bank details are left blank for you to set in Famly.', 'famly-crm' ); ?></p>
 			<?php self::$table->views(); ?>
 			<form method="get">
 				<input type="hidden" name="page" value="fcrm-enquiries">
@@ -353,7 +353,7 @@ class FCRM_Admin {
 										?>
 									</p>
 								<?php else : ?>
-									<p><?php esc_html_e( 'This personal link lets the parent fill in everything else Famly needs. It works once.', 'famly-crm' ); ?></p>
+									<p><?php esc_html_e( 'This personal link lets the parent fill in the rest of their details. It works once.', 'famly-crm' ); ?></p>
 									<p><input type="text" readonly class="widefat" onclick="this.select()" value="<?php echo esc_attr( $reg_url ); ?>"></p>
 									<?php if ( is_email( $data['parent1_email'] ) ) : ?>
 										<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_send_link&id=' . $id ), 'fcrm_send_link' ) ); ?>">
@@ -424,8 +424,6 @@ class FCRM_Admin {
 			wp_die( esc_html__( 'That enquiry cannot be edited.', 'famly-crm' ) );
 		}
 
-		// The room field is a select of known rooms, so other field types are
-		// what can go wrong here.
 		$errors = FCRM_Fields::validate( $data, $fields, array( 'child_first_name', 'child_last_name' ) );
 		if ( $errors ) {
 			$names = array();
@@ -520,7 +518,7 @@ class FCRM_Admin {
 
 				<h2><?php esc_html_e( 'Enquiry form', 'famly-crm' ); ?></h2>
 				<p><code>[famly_enquiry_form]</code> <?php esc_html_e( 'is the short first-contact form. Put it on the page where parents enquire.', 'famly-crm' ); ?><br>
-				<code>[famly_registration_form]</code> <?php esc_html_e( 'is the full form that collects everything Famly needs. Put it on its own page and choose that page below.', 'famly-crm' ); ?></p>
+				<code>[famly_registration_form]</code> <?php esc_html_e( 'is the full form that collects the rest of the family\'s details. Put it on its own page and choose that page below.', 'famly-crm' ); ?></p>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="fcrm-reg-page"><?php esc_html_e( 'Registration page', 'famly-crm' ); ?></label></th>
@@ -547,21 +545,9 @@ class FCRM_Admin {
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="fcrm-rooms"><?php esc_html_e( 'Rooms', 'famly-crm' ); ?></label></th>
-						<td>
-							<textarea id="fcrm-rooms" name="<?php echo esc_attr( $name ); ?>[rooms]" rows="5" class="regular-text"><?php echo esc_textarea( $s['rooms'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'One per line, spelled exactly as in Famly. Staff pick one for each child before exporting. Leave empty to type room names freely.', 'famly-crm' ); ?></p>
-						</td>
-					</tr>
-					<tr>
 						<th scope="row"><label for="fcrm-notify"><?php esc_html_e( 'Send new-enquiry alerts to', 'famly-crm' ); ?></label></th>
 						<td><input type="email" id="fcrm-notify" name="<?php echo esc_attr( $name ); ?>[notify_email]" value="<?php echo esc_attr( $s['notify_email'] ); ?>" class="regular-text">
-						<p class="description"><?php esc_html_e( 'Alerts never include health or bank details. Leave empty for no email.', 'famly-crm' ); ?></p></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Bank details', 'famly-crm' ); ?></th>
-						<td><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[collect_bank]" value="1"<?php checked( $s['collect_bank'] ); ?>> <?php esc_html_e( 'Ask parents for bank details on the registration form', 'famly-crm' ); ?></label>
-						<p class="description"><?php esc_html_e( 'When off, staff can still add them in the back end.', 'famly-crm' ); ?></p></td>
+						<p class="description"><?php esc_html_e( 'Alerts never include health details. Leave empty for no email.', 'famly-crm' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="fcrm-consent"><?php esc_html_e( 'Consent wording', 'famly-crm' ); ?></label></th>

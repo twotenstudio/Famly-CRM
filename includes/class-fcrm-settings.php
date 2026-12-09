@@ -13,9 +13,7 @@ class FCRM_Settings {
 
 	public static function defaults() {
 		return array(
-			'rooms'            => '',
 			'notify_email'     => get_option( 'admin_email' ),
-			'collect_bank'     => 1,
 			'consent_text'     => __( 'I agree to the nursery storing the details on this form so it can deal with my enquiry.', 'famly-crm' ),
 			'success_message'  => __( 'Thank you. We have your enquiry and will be in touch soon.', 'famly-crm' ),
 			'delete_on_remove' => 0,
@@ -45,15 +43,6 @@ class FCRM_Settings {
 		return array_values( array_unique( array_filter( $lines, 'strlen' ) ) );
 	}
 
-	/**
-	 * Room names exactly as they are spelled in Famly.
-	 *
-	 * @return string[]
-	 */
-	public static function rooms() {
-		return self::lines( 'rooms' );
-	}
-
 	public static function sanitize( $input ) {
 		$input = (array) $input;
 		$email = isset( $input['notify_email'] ) ? sanitize_email( $input['notify_email'] ) : '';
@@ -67,9 +56,7 @@ class FCRM_Settings {
 		delete_site_transient( 'fcrm_remote_version' );
 
 		return array(
-			'rooms'            => isset( $input['rooms'] ) ? sanitize_textarea_field( $input['rooms'] ) : '',
 			'notify_email'     => $email,
-			'collect_bank'     => empty( $input['collect_bank'] ) ? 0 : 1,
 			'consent_text'     => isset( $input['consent_text'] ) ? sanitize_textarea_field( $input['consent_text'] ) : '',
 			'success_message'  => isset( $input['success_message'] ) ? sanitize_textarea_field( $input['success_message'] ) : '',
 			'delete_on_remove' => empty( $input['delete_on_remove'] ) ? 0 : 1,
