@@ -20,6 +20,19 @@ class FCRM_Form {
 	/** @var array Per form type: submitted values to refill the form with. */
 	private static $values = array();
 
+	/** @var string Nursery the form being rendered is for (the shortcode's site="" attribute). */
+	private static $site = '';
+
+	/**
+	 * A nursery slug from a shortcode or a submitted form. When nurseries are
+	 * listed in settings, anything else is dropped.
+	 */
+	private static function clean_site( $site ) {
+		$site  = sanitize_key( is_scalar( $site ) ? $site : '' );
+		$known = FCRM_Settings::sites();
+		return ! $known || isset( $known[ $site ] ) ? substr( $site, 0, 50 ) : '';
+	}
+
 	public static function init() {
 		add_shortcode( 'fcrm_enquiry_form', array( __CLASS__, 'enquiry_shortcode' ) );
 		add_shortcode( 'fcrm_registration_form', array( __CLASS__, 'registration_shortcode' ) );
@@ -195,6 +208,7 @@ class FCRM_Form {
 			if ( $consent_on ) {
 				$data['_consent_at'] = gmdate( 'c' );
 			}
+			$data['_site'] = self::clean_site( isset( $post['fcrm_site'] ) ? $post['fcrm_site'] : '' );
 			if ( 'registration' === $type ) {
 				$data['_registered_at'] = gmdate( 'c' );
 			}
@@ -251,6 +265,7 @@ class FCRM_Form {
 		$lines = array(
 			$intro,
 			'',
+			! empty( $data['_site'] ) ? __( 'Nursery:', 'famly-crm' ) . ' ' . FCRM_Settings::site_name( $data['_site'] ) : null,
 			__( 'Child:', 'famly-crm' ) . ' ' . trim( $data['child_first_name'] . ' ' . $data['child_last_name'] ),
 			__( 'Parent:', 'famly-crm' ) . ' ' . trim( $data['parent1_first_name'] . ' ' . $data['parent1_last_name'] ),
 			__( 'Desired start:', 'famly-crm' ) . ' ' . ( $data['start_date'] ? wp_date( get_option( 'date_format' ), strtotime( $data['start_date'] . ' 12:00:00' ) ) : '-' ),
@@ -265,7 +280,7 @@ class FCRM_Form {
 		$lines[] = __( 'View it here:', 'famly-crm' );
 		$lines[] = admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $id );
 
-		wp_mail( $to, $subject, implode( "\n", $lines ) );
+		wp_mail( $to, $subject, implode( "\n", array_filter( $lines, 'is_string' ) ) );
 	}
 
 	/**
@@ -316,7 +331,8 @@ class FCRM_Form {
 		return isset( $_GET['fcrm_sent'] ) && $type === $_GET['fcrm_sent'] && empty( self::$errors[ $type ] );
 	}
 
-	public static function enquiry_shortcode() {
+	public static function enquiry_shortcode( $atts = array() ) {
+		self::$site = self::clean_site( isset( $atts['site'] ) ? $atts['site'] : '' );
 		ob_start();
 		self::open( 'enquiry' );
 		if ( self::was_sent( 'enquiry' ) ) {
@@ -337,7 +353,8 @@ class FCRM_Form {
 		return ob_get_clean();
 	}
 
-	public static function registration_shortcode() {
+	public static function registration_shortcode( $atts = array() ) {
+		self::$site = self::clean_site( isset( $atts['site'] ) ? $atts['site'] : '' );
 		ob_start();
 		self::open( 'registration' );
 		if ( self::was_sent( 'registration' ) ) {
@@ -426,6 +443,9 @@ class FCRM_Form {
 
 		echo '<form class="fcrm-form" method="post" action="#fcrm-form">';
 		printf( '<input type="hidden" name="fcrm_form" value="%s">', esc_attr( $type ) );
+		if ( '' !== self::$site ) {
+			printf( '<input type="hidden" name="fcrm_site" value="%s">', esc_attr( self::$site ) );
+		}
 		printf( '<input type="hidden" name="fcrm_token" value="%s">', esc_attr( self::token( time() ) ) );
 		echo '<p class="fcrm-hp" aria-hidden="true"><label>Website <input type="text" name="fcrm_website" tabindex="-1" autocomplete="off"></label></p>';
 	}

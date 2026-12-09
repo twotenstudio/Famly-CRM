@@ -258,7 +258,27 @@ class FCRM_Admin {
 			<hr class="wp-header-end">
 			<?php self::show_notice(); ?>
 			<p class="description"><?php esc_html_e( 'Tick the enquiries you want, choose "Download Famly CSV" and press Apply, then upload the file in Famly. Room and bank details are left blank for you to set in Famly.', 'famly-crm' ); ?></p>
-			<?php self::$table->views(); ?>
+			<?php
+			$site_counts = FCRM_DB::site_counts();
+			if ( array_filter( array_keys( $site_counts ), 'strlen' ) ) {
+				// phpcs:disable WordPress.Security.NonceVerification
+				$now    = isset( $_GET['site'] ) ? sanitize_key( $_GET['site'] ) : '';
+				$status = isset( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : '';
+				// phpcs:enable
+				$link = function ( $slug, $label, $count ) use ( $now, $status ) {
+					$url = self::list_url( array_filter( array( 'site' => $slug, 'status' => $status ) ) );
+					return sprintf( '<a href="%s"%s>%s <span class="count">(%d)</span></a>', esc_url( $url ), $now === $slug ? ' class="current"' : '', esc_html( $label ), $count );
+				};
+				$links = array( $link( '', __( 'All nurseries', 'famly-crm' ), array_sum( $site_counts ) ) );
+				foreach ( $site_counts as $slug => $count ) {
+					if ( '' !== $slug ) {
+						$links[] = $link( $slug, FCRM_Settings::site_name( $slug ), $count );
+					}
+				}
+				echo '<ul class="subsubsub fcrm-sites"><li>' . implode( ' |</li><li>', $links ) . '</li></ul><div class="clear"></div>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts above.
+			}
+			self::$table->views();
+			?>
 			<form method="get">
 				<input type="hidden" name="page" value="fcrm-enquiries">
 				<?php self::$table->search_box( __( 'Search enquiries', 'famly-crm' ), 'fcrm-search' ); ?>
@@ -348,6 +368,24 @@ class FCRM_Admin {
 					<div class="postbox">
 						<div class="postbox-header"><h2><?php esc_html_e( 'Pipeline', 'famly-crm' ); ?></h2></div>
 						<div class="inside">
+							<?php
+							$site_now = isset( $data['_site'] ) ? $data['_site'] : '';
+							$site_all = FCRM_Settings::sites();
+							if ( '' !== $site_now && ! isset( $site_all[ $site_now ] ) ) {
+								$site_all[ $site_now ] = array( 'name' => FCRM_Settings::site_name( $site_now ) );
+							}
+							?>
+							<?php if ( $site_all ) : ?>
+								<p>
+									<label for="fcrm-site"><strong><?php esc_html_e( 'Nursery', 'famly-crm' ); ?></strong></label><br>
+									<select id="fcrm-site" name="site" class="widefat">
+										<option value=""><?php esc_html_e( 'Not set', 'famly-crm' ); ?></option>
+										<?php foreach ( $site_all as $slug => $site_def ) : ?>
+											<option value="<?php echo esc_attr( $slug ); ?>"<?php selected( $slug, $site_now ); ?>><?php echo esc_html( $site_def['name'] ); ?></option>
+										<?php endforeach; ?>
+									</select>
+								</p>
+							<?php endif; ?>
 							<p>
 								<label for="fcrm-status"><strong><?php esc_html_e( 'Stage', 'famly-crm' ); ?></strong></label><br>
 								<select id="fcrm-status" name="status" class="widefat">
@@ -535,9 +573,13 @@ class FCRM_Admin {
 					$data[ $key ] = $value;
 				}
 			}
+			if ( isset( $post['site'] ) ) {
+				$data['_site'] = substr( sanitize_key( $post['site'] ), 0, 50 );
+			}
 			FCRM_DB::update( $id, $data, $status );
 		} else {
-			$id   = FCRM_DB::insert( $data, 'manual', isset( FCRM_DB::statuses()[ $status ] ) ? $status : 'new' );
+			$data['_site'] = isset( $post['site'] ) ? substr( sanitize_key( $post['site'] ), 0, 50 ) : '';
+			$id            = FCRM_DB::insert( $data, 'manual', isset( FCRM_DB::statuses()[ $status ] ) ? $status : 'new' );
 			$back = self::list_url( array( 'action' => 'edit', 'id' => $id ) );
 		}
 
@@ -612,6 +654,13 @@ class FCRM_Admin {
 				<p><code>[fcrm_enquiry_form]</code> <?php esc_html_e( 'is the short first-contact form. Put it on the page where parents enquire.', 'famly-crm' ); ?><br>
 				<code>[fcrm_registration_form]</code> <?php esc_html_e( 'is the full form that collects the rest of the family\'s details. Put it on its own page and choose that page below.', 'famly-crm' ); ?></p>
 				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="fcrm-sites"><?php esc_html_e( 'Nurseries', 'famly-crm' ); ?></label></th>
+						<td>
+							<textarea id="fcrm-sites" name="<?php echo esc_attr( $name ); ?>[sites]" rows="3" class="large-text" placeholder="deptford | Deptford | 60-68 Crossfield Street, London SE8 3PH"><?php echo esc_textarea( $s['sites'] ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'For more than one nursery. One per line: short code | name | address. Then say which nursery each form is for in its shortcode:', 'famly-crm' ); ?> <code>[fcrm_enquiry_form site="deptford"]</code>. <?php esc_html_e( 'The address is used for that nursery\'s tours.', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
 					<tr>
 						<th scope="row"><label for="fcrm-reg-page"><?php esc_html_e( 'Registration page', 'famly-crm' ); ?></label></th>
 						<td>

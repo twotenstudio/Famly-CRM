@@ -52,6 +52,7 @@ class FCRM_DB {
 			tour_at datetime DEFAULT NULL,
 			status varchar(20) NOT NULL DEFAULT 'new',
 			source varchar(20) NOT NULL DEFAULT 'form',
+			site varchar(50) NOT NULL DEFAULT '',
 			child_first_name varchar(200) NOT NULL DEFAULT '',
 			child_last_name varchar(200) NOT NULL DEFAULT '',
 			parent_name varchar(400) NOT NULL DEFAULT '',
@@ -63,6 +64,7 @@ class FCRM_DB {
 			notes longtext NOT NULL,
 			PRIMARY KEY  (id),
 			KEY status (status),
+			KEY site (site),
 			KEY created_at (created_at),
 			KEY parent_email (parent_email)
 			) $charset;"
@@ -86,7 +88,7 @@ class FCRM_DB {
 			'parent_email'     => $get( 'parent1_email' ),
 			'parent_phone'     => $get( 'parent1_phone' ),
 			'start_date'       => FCRM_Fields::is_date( $get( 'start_date' ) ) ? $get( 'start_date' ) : null,
-			'room'             => $get( 'room' ),
+			'site'             => $get( '_site' ),
 		);
 	}
 
@@ -245,6 +247,7 @@ class FCRM_DB {
 			$args,
 			array(
 				'status'   => '',
+				'site'     => '',
 				'search'   => '',
 				'orderby'  => 'created_at',
 				'order'    => 'DESC',
@@ -260,13 +263,17 @@ class FCRM_DB {
 			$where[]  = 'status = %s';
 			$params[] = $args['status'];
 		}
+		if ( $args['site'] ) {
+			$where[]  = 'site = %s';
+			$params[] = $args['site'];
+		}
 		if ( '' !== $args['search'] ) {
 			$like    = '%' . $wpdb->esc_like( $args['search'] ) . '%';
 			$where[] = '(child_first_name LIKE %s OR child_last_name LIKE %s OR parent_name LIKE %s OR parent_email LIKE %s)';
 			array_push( $params, $like, $like, $like, $like );
 		}
 
-		$sortable = array( 'created_at', 'child_last_name', 'start_date', 'status', 'tour_at', 'exported_at' );
+		$sortable = array( 'created_at', 'child_last_name', 'start_date', 'status', 'site', 'tour_at', 'exported_at' );
 		$orderby  = in_array( $args['orderby'], $sortable, true ) ? $args['orderby'] : 'created_at';
 		$order    = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
 		$where    = implode( ' AND ', $where );
@@ -281,7 +288,7 @@ class FCRM_DB {
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, created_at, exported_at, registered_at, tour_at, status, source, child_first_name, child_last_name, parent_name, parent_email, parent_phone, start_date, room
+				"SELECT id, created_at, exported_at, registered_at, tour_at, status, source, site, child_first_name, child_last_name, parent_name, parent_email, parent_phone, start_date, room
 				FROM $table WHERE $where ORDER BY $orderby $order, id DESC LIMIT %d OFFSET %d",
 				$params
 			)
@@ -297,11 +304,24 @@ class FCRM_DB {
 	/**
 	 * @return array status => count.
 	 */
-	public static function counts() {
+	public static function counts( $site = '' ) {
 		global $wpdb;
 		$counts = array();
-		foreach ( $wpdb->get_results( 'SELECT status, COUNT(*) AS n FROM ' . self::table() . ' GROUP BY status' ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$sql    = 'SELECT status, COUNT(*) AS n FROM ' . self::table() . ( $site ? $wpdb->prepare( ' WHERE site = %s', $site ) : '' ) . ' GROUP BY status';
+		foreach ( $wpdb->get_results( $sql ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 			$counts[ $row->status ] = (int) $row->n;
+		}
+		return $counts;
+	}
+
+	/**
+	 * @return array nursery slug => count ('' for enquiries with no nursery).
+	 */
+	public static function site_counts() {
+		global $wpdb;
+		$counts = array();
+		foreach ( $wpdb->get_results( 'SELECT site, COUNT(*) AS n FROM ' . self::table() . ' GROUP BY site' ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+			$counts[ $row->site ] = (int) $row->n;
 		}
 		return $counts;
 	}

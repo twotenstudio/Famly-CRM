@@ -28,3 +28,5 @@
 .fcrm-f .fcrm-choices { display: flex; flex-wrap: wrap; gap: 6px 18px; }
 .fcrm-f .fcrm-choice input { width: auto; margin-right: 4px; }
 .fcrm-f .fcrm-choice label { display: inline; font-weight: 400; }
+
+.fcrm-sites { margin-bottom: 0; }

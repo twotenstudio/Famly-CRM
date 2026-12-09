@@ -21,6 +21,7 @@ class FCRM_Settings {
 			'funded_options'   => "Yes - 15 hours\nYes - 30 hours\nNo\nNot sure",
 			'auto_update'      => 1,
 			'github_token'     => '',
+			'sites'            => '',
 			'tour_page'        => 0,
 			'tour_after_enquiry' => 1,
 			'tour_length'      => 30,
@@ -52,6 +53,41 @@ class FCRM_Settings {
 	public static function lines( $key ) {
 		$lines = array_map( 'trim', preg_split( '/[\r\n]+/', (string) self::get( $key ) ) );
 		return array_values( array_unique( array_filter( $lines, 'strlen' ) ) );
+	}
+
+	/**
+	 * The nurseries this site takes enquiries for.
+	 *
+	 * Set as one per line: "slug | Name | Address". The slug is what goes in
+	 * the shortcode, e.g. [fcrm_enquiry_form site="deptford"].
+	 *
+	 * @return array[] slug => array( name, address ).
+	 */
+	public static function sites() {
+		$sites = array();
+		foreach ( self::lines( 'sites' ) as $line ) {
+			$parts = array_map( 'trim', explode( '|', $line ) );
+			$slug  = sanitize_key( $parts[0] );
+			if ( '' === $slug ) {
+				continue;
+			}
+			$sites[ $slug ] = array(
+				'name'    => isset( $parts[1] ) && '' !== $parts[1] ? $parts[1] : ucwords( str_replace( array( '-', '_' ), ' ', $slug ) ),
+				'address' => isset( $parts[2] ) ? $parts[2] : '',
+			);
+		}
+		return $sites;
+	}
+
+	/**
+	 * Display name for a nursery slug; the slug itself when it is not in settings.
+	 */
+	public static function site_name( $slug ) {
+		$sites = self::sites();
+		if ( isset( $sites[ $slug ] ) ) {
+			return $sites[ $slug ]['name'];
+		}
+		return ucwords( str_replace( array( '-', '_' ), ' ', (string) $slug ) );
 	}
 
 	public static function sanitize( $input ) {
@@ -92,6 +128,7 @@ class FCRM_Settings {
 			'funded_options'   => isset( $input['funded_options'] ) ? sanitize_textarea_field( $input['funded_options'] ) : '',
 			'auto_update'      => empty( $input['auto_update'] ) ? 0 : 1,
 			'github_token'     => $token,
+			'sites'            => isset( $input['sites'] ) ? sanitize_textarea_field( $input['sites'] ) : '',
 			'tour_page'        => isset( $input['tour_page'] ) ? absint( $input['tour_page'] ) : 0,
 			'tour_after_enquiry' => empty( $input['tour_after_enquiry'] ) ? 0 : 1,
 			'tour_length'      => in_array( $length, array( 15, 30, 60 ), true ) ? $length : 30,

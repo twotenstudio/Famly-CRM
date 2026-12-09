@@ -28,6 +28,7 @@ class FCRM_List_Table extends WP_List_Table {
 			'cb'          => '<input type="checkbox">',
 			'child'       => __( 'Child', 'famly-crm' ),
 			'parent'      => __( 'Parent / carer', 'famly-crm' ),
+			'site'        => __( 'Nursery', 'famly-crm' ),
 			'start_date'  => __( 'Start date', 'famly-crm' ),
 			'status'      => __( 'Stage', 'famly-crm' ),
 			'tour_at'     => __( 'Tour', 'famly-crm' ),
@@ -42,6 +43,7 @@ class FCRM_List_Table extends WP_List_Table {
 			'child'       => array( 'child_last_name', false ),
 			'start_date'  => array( 'start_date', false ),
 			'status'      => array( 'status', false ),
+			'site'        => array( 'site', false ),
 			'tour_at'     => array( 'tour_at', false ),
 			'created_at'  => array( 'created_at', true ),
 			'exported_at' => array( 'exported_at', true ),
@@ -59,9 +61,12 @@ class FCRM_List_Table extends WP_List_Table {
 	}
 
 	protected function get_views() {
-		$counts  = FCRM_DB::counts();
-		$current = isset( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		$base    = admin_url( 'admin.php?page=fcrm-enquiries' );
+		// phpcs:disable WordPress.Security.NonceVerification
+		$site    = isset( $_GET['site'] ) ? sanitize_key( $_GET['site'] ) : '';
+		$counts  = FCRM_DB::counts( $site );
+		$current = isset( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : '';
+		// phpcs:enable
+		$base    = admin_url( 'admin.php?page=fcrm-enquiries' . ( $site ? '&site=' . $site : '' ) );
 
 		$views = array(
 			'all' => sprintf( '<a href="%s"%s>%s <span class="count">(%d)</span></a>', esc_url( $base ), '' === $current ? ' class="current"' : '', esc_html__( 'All', 'famly-crm' ), array_sum( $counts ) ),
@@ -81,6 +86,7 @@ class FCRM_List_Table extends WP_List_Table {
 		$result   = FCRM_DB::query(
 			array(
 				'status'   => isset( $_GET['status'] ) ? sanitize_key( $_GET['status'] ) : '',
+				'site'     => isset( $_GET['site'] ) ? sanitize_key( $_GET['site'] ) : '',
 				'search'   => isset( $_REQUEST['s'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['s'] ) ) : '',
 				'orderby'  => isset( $_GET['orderby'] ) ? sanitize_key( $_GET['orderby'] ) : 'created_at',
 				'order'    => isset( $_GET['order'] ) ? sanitize_key( $_GET['order'] ) : 'DESC',
@@ -141,6 +147,10 @@ class FCRM_List_Table extends WP_List_Table {
 		$statuses = FCRM_DB::statuses();
 		$label    = isset( $statuses[ $item->status ] ) ? $statuses[ $item->status ] : $item->status;
 		return sprintf( '<span class="fcrm-stage fcrm-stage--%s">%s</span>', esc_attr( $item->status ), esc_html( $label ) );
+	}
+
+	protected function column_site( $item ) {
+		return '' !== $item->site ? esc_html( FCRM_Settings::site_name( $item->site ) ) : '—';
 	}
 
 	protected function column_details( $item ) {

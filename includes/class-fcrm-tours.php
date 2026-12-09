@@ -186,12 +186,16 @@ class FCRM_Tours {
 		$d      = $enquiry->data;
 		$end    = $start + self::length() * MINUTE_IN_SECONDS;
 		$parent = trim( $d['parent1_first_name'] . ' ' . $d['parent1_last_name'] );
-		$where  = trim( (string) FCRM_Settings::get( 'tour_location' ) );
+		$site   = isset( $d['_site'] ) ? $d['_site'] : '';
+		$sites  = FCRM_Settings::sites();
+		// A nursery's own address wins over the general meeting place.
+		$where  = isset( $sites[ $site ] ) && '' !== $sites[ $site ]['address'] ? $sites[ $site ]['address'] : trim( (string) FCRM_Settings::get( 'tour_location' ) );
+		$label  = '' !== $site ? FCRM_Settings::site_name( $site ) . ' ' : '';
 
 		$event = FCRM_Google::create_event(
 			array(
 				/* translators: 1: parent name, 2: child first name */
-				'summary'     => sprintf( __( 'Nursery tour: %1$s (%2$s)', 'famly-crm' ), $parent, $d['child_first_name'] ),
+				'summary'     => ucfirst( $label . sprintf( __( 'nursery tour: %1$s (%2$s)', 'famly-crm' ), $parent, $d['child_first_name'] ) ),
 				'description' => implode(
 					"\n",
 					array_filter(

@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Famly CRM
  * Description:       Captures nursery enquiries, lets parents book a tour against Google Calendar, tracks each enquiry through a simple pipeline, and exports selected enquiries as a Famly-ready CSV.
- * Version:           1.1.1
+ * Version:           1.2.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            TwoTen Studio
@@ -16,8 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FCRM_VERSION', '1.1.1' );
-define( 'FCRM_DB_VERSION', '3' );
+define( 'FCRM_VERSION', '1.2.0' );
+define( 'FCRM_DB_VERSION', '4' );
 define( 'FCRM_FILE', __FILE__ );
 define( 'FCRM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FCRM_URL', plugin_dir_url( __FILE__ ) );

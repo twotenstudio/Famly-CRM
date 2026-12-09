@@ -18,6 +18,10 @@ Room, bank details and Direct Debit are managed in Famly, so the plugin does not
 2. Put `[fcrm_enquiry_form]`, `[fcrm_tour_booking]` and `[fcrm_registration_form]` each on its own page.
 3. In **Enquiries > Settings**, choose the tour and registration pages.
 
+## More than one nursery
+
+List the nurseries in **Enquiries > Settings > Nurseries**, one per line as `short code | name | address`, and name the nursery in each form's shortcode: `[fcrm_enquiry_form site="deptford"]`. Each enquiry is tagged with its nursery. The back end has a Nursery column and filter, notification emails and calendar events name the nursery, and a nursery's address is used for its tours. Filter by nursery before exporting to get one Famly file per nursery.
+
 ## Tour booking and Google Calendar
 
 The plugin reads when the chosen calendar is busy and adds tour events to it. It uses a Google service account, so nobody has to stay signed in.
