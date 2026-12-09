@@ -20,6 +20,9 @@ class FCRM_Admin {
 		add_action( 'admin_post_fcrm_export', array( __CLASS__, 'export_one' ) );
 		add_action( 'admin_post_fcrm_delete', array( __CLASS__, 'delete_one' ) );
 		add_action( 'admin_post_fcrm_send_link', array( __CLASS__, 'send_link' ) );
+		add_action( 'admin_post_fcrm_send_tour_link', array( __CLASS__, 'send_tour_link' ) );
+		add_action( 'admin_post_fcrm_cancel_tour', array( __CLASS__, 'cancel_tour' ) );
+		add_action( 'admin_post_fcrm_test_google', array( __CLASS__, 'test_google' ) );
 		add_action( 'admin_post_fcrm_check_updates', array( __CLASS__, 'check_updates' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FCRM_FILE ), array( __CLASS__, 'plugin_links' ) );
 	}
@@ -188,6 +191,58 @@ class FCRM_Admin {
 		exit;
 	}
 
+	public static function send_tour_link() {
+		self::guard( 'fcrm_send_tour_link' );
+		$id      = isset( $_GET['id'] ) ? (int) $_GET['id'] : 0;
+		$enquiry = FCRM_DB::get( $id );
+
+		if ( $enquiry && ! $enquiry->unreadable && FCRM_Tours::send_link( $enquiry ) ) {
+			/* translators: %s: email address */
+			FCRM_DB::add_note( $id, sprintf( __( 'Tour booking link emailed to %s.', 'famly-crm' ), $enquiry->data['parent1_email'] ) );
+			/* translators: %s: email address */
+			self::notice( sprintf( esc_html__( 'Link emailed to %s.', 'famly-crm' ), esc_html( $enquiry->data['parent1_email'] ) ) );
+		} else {
+			self::notice( __( 'The email could not be sent. Copy the link and send it yourself.', 'famly-crm' ), 'error' );
+		}
+
+		wp_safe_redirect( self::list_url( array( 'action' => 'edit', 'id' => $id ) ) );
+		exit;
+	}
+
+	public static function cancel_tour() {
+		self::guard( 'fcrm_cancel_tour' );
+		$id      = isset( $_GET['id'] ) ? (int) $_GET['id'] : 0;
+		$enquiry = FCRM_DB::get( $id );
+		$result  = $enquiry && ! $enquiry->unreadable ? FCRM_Tours::cancel( $enquiry ) : new WP_Error( 'fcrm', __( 'Enquiry not found.', 'famly-crm' ) );
+
+		if ( is_wp_error( $result ) ) {
+			self::notice( esc_html__( 'The tour was not cancelled.', 'famly-crm' ) . ' ' . esc_html( $result->get_error_message() ), 'error' );
+		} else {
+			self::notice( __( 'Tour cancelled and removed from the calendar. Remember to let the parent know.', 'famly-crm' ) );
+		}
+
+		wp_safe_redirect( self::list_url( array( 'action' => 'edit', 'id' => $id ) ) );
+		exit;
+	}
+
+	public static function test_google() {
+		self::guard( 'fcrm_test_google' );
+		FCRM_Google::forget_token();
+		$slots = FCRM_Tours::slots( true );
+
+		if ( is_wp_error( $slots ) ) {
+			self::notice( esc_html__( 'Google Calendar is not connected.', 'famly-crm' ) . ' ' . esc_html( $slots->get_error_message() ), 'error' );
+		} elseif ( $slots ) {
+			/* translators: 1: number of free times, 2: date and time of the first one */
+			self::notice( sprintf( esc_html__( 'Connected. %1$d tour times are free at the moment; the first is %2$s.', 'famly-crm' ), count( $slots ), esc_html( FCRM_Tours::format( $slots[0] ) ) ) );
+		} else {
+			self::notice( __( 'Connected, but no tour times are free with the current hours and calendar.', 'famly-crm' ), 'warning' );
+		}
+
+		wp_safe_redirect( admin_url( 'admin.php?page=fcrm-settings' ) );
+		exit;
+	}
+
 	public static function page() {
 		// phpcs:ignore WordPress.Security.NonceVerification
 		if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
@@ -331,6 +386,43 @@ class FCRM_Admin {
 					</div>
 
 					<?php if ( $enquiry ) : ?>
+						<div class="postbox">
+							<div class="postbox-header"><h2><?php esc_html_e( 'Tour', 'famly-crm' ); ?></h2></div>
+							<div class="inside">
+								<?php
+								$tour_at  = isset( $data['_tour_start'] ) ? (int) $data['_tour_start'] : 0;
+								$tour_url = FCRM_Tours::url( $enquiry );
+								?>
+								<?php if ( $tour_at ) : ?>
+									<p><strong><?php echo esc_html( FCRM_Tours::format( $tour_at ) ); ?></strong><?php echo $tour_at < time() ? ' ' . esc_html__( '(past)', 'famly-crm' ) : ''; ?></p>
+								<?php endif; ?>
+								<?php if ( $tour_at > time() ) : ?>
+									<a class="button fcrm-confirm" data-confirm="<?php esc_attr_e( 'Cancel this tour and remove it from the calendar? The parent is not told automatically.', 'famly-crm' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_cancel_tour&id=' . $id ), 'fcrm_cancel_tour' ) ); ?>"><?php esc_html_e( 'Cancel tour', 'famly-crm' ); ?></a>
+								<?php elseif ( ! FCRM_Tours::enabled() ) : ?>
+									<p>
+										<?php
+										printf(
+											/* translators: %s: link to settings */
+											esc_html__( 'Online tour booking is not set up yet. Connect Google Calendar and choose a tour page in %s.', 'famly-crm' ),
+											'<a href="' . esc_url( admin_url( 'admin.php?page=fcrm-settings' ) ) . '">' . esc_html__( 'Settings', 'famly-crm' ) . '</a>'
+										);
+										?>
+									</p>
+								<?php else : ?>
+									<p><?php esc_html_e( 'No tour booked. This personal link lets the parent choose a time:', 'famly-crm' ); ?></p>
+									<p><input type="text" readonly class="widefat" onclick="this.select()" value="<?php echo esc_attr( $tour_url ); ?>"></p>
+									<?php if ( is_email( $data['parent1_email'] ) ) : ?>
+										<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_send_tour_link&id=' . $id ), 'fcrm_send_tour_link' ) ); ?>">
+											<?php
+											/* translators: %s: email address */
+											printf( esc_html__( 'Email link to %s', 'famly-crm' ), esc_html( $data['parent1_email'] ) );
+											?>
+										</a>
+									<?php endif; ?>
+								<?php endif; ?>
+							</div>
+						</div>
+
 						<div class="postbox">
 							<div class="postbox-header"><h2><?php esc_html_e( 'Full details', 'famly-crm' ); ?></h2></div>
 							<div class="inside">
@@ -557,6 +649,120 @@ class FCRM_Admin {
 					<tr>
 						<th scope="row"><label for="fcrm-success"><?php esc_html_e( 'Enquiry thank-you message', 'famly-crm' ); ?></label></th>
 						<td><textarea id="fcrm-success" name="<?php echo esc_attr( $name ); ?>[success_message]" rows="2" class="large-text"><?php echo esc_textarea( $s['success_message'] ); ?></textarea></td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'Tours', 'famly-crm' ); ?></h2>
+				<p><code>[famly_tour_booking]</code> <?php esc_html_e( 'shows the free tour times. Put it on its own page and choose that page below. Parents reach it from a personal link.', 'famly-crm' ); ?></p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="fcrm-tour-page"><?php esc_html_e( 'Tour booking page', 'famly-crm' ); ?></label></th>
+						<td>
+							<?php
+							wp_dropdown_pages(
+								array(
+									'name'              => esc_attr( $name ) . '[tour_page]',
+									'id'                => 'fcrm-tour-page',
+									'selected'          => (int) $s['tour_page'],
+									'show_option_none'  => esc_html__( 'None', 'famly-crm' ),
+									'option_none_value' => 0,
+								)
+							);
+							?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'After an enquiry', 'famly-crm' ); ?></th>
+						<td><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[tour_after_enquiry]" value="1"<?php checked( $s['tour_after_enquiry'] ); ?>> <?php esc_html_e( 'Take the parent straight to tour booking', 'famly-crm' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Whether this is on or off, staff can email a booking link from any enquiry.', 'famly-crm' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-tour-length"><?php esc_html_e( 'Tour length', 'famly-crm' ); ?></label></th>
+						<td>
+							<select id="fcrm-tour-length" name="<?php echo esc_attr( $name ); ?>[tour_length]">
+								<option value="15"<?php selected( 15, (int) $s['tour_length'] ); ?>><?php esc_html_e( '15 minutes', 'famly-crm' ); ?></option>
+								<option value="30"<?php selected( 30, (int) $s['tour_length'] ); ?>><?php esc_html_e( '30 minutes', 'famly-crm' ); ?></option>
+								<option value="60"<?php selected( 60, (int) $s['tour_length'] ); ?>><?php esc_html_e( '1 hour', 'famly-crm' ); ?></option>
+							</select>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Bookable days and hours', 'famly-crm' ); ?></th>
+						<td>
+							<fieldset>
+								<?php
+								global $wp_locale;
+								foreach ( array( 1, 2, 3, 4, 5, 6, 7 ) as $day ) {
+									printf(
+										'<span style="display:inline-block;margin-right:14px"><label><input type="checkbox" name="%s[tour_weekdays][]" value="%d"%s> %s</label></span>',
+										esc_attr( $name ),
+										(int) $day,
+										checked( in_array( $day, array_map( 'intval', (array) $s['tour_weekdays'] ), true ), true, false ),
+										esc_html( $wp_locale->get_weekday_abbrev( $wp_locale->get_weekday( $day % 7 ) ) )
+									);
+								}
+								?>
+							</fieldset>
+							<p>
+								<input type="time" name="<?php echo esc_attr( $name ); ?>[tour_from]" value="<?php echo esc_attr( $s['tour_from'] ); ?>" aria-label="<?php esc_attr_e( 'First tour starts', 'famly-crm' ); ?>">
+								<?php esc_html_e( 'to', 'famly-crm' ); ?>
+								<input type="time" name="<?php echo esc_attr( $name ); ?>[tour_to]" value="<?php echo esc_attr( $s['tour_to'] ); ?>" aria-label="<?php esc_attr_e( 'Last tour ends', 'famly-crm' ); ?>">
+							</p>
+							<p class="description"><?php esc_html_e( 'The outer limits only. Within them, a time is offered whenever the calendar is free, so block out anything else in the calendar itself.', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Booking window', 'famly-crm' ); ?></th>
+						<td>
+							<label><?php esc_html_e( 'At least', 'famly-crm' ); ?> <input type="number" min="0" max="720" class="small-text" name="<?php echo esc_attr( $name ); ?>[tour_notice]" value="<?php echo (int) $s['tour_notice']; ?>"> <?php esc_html_e( 'hours ahead,', 'famly-crm' ); ?></label>
+							<label><?php esc_html_e( 'up to', 'famly-crm' ); ?> <input type="number" min="1" max="90" class="small-text" name="<?php echo esc_attr( $name ); ?>[tour_window]" value="<?php echo (int) $s['tour_window']; ?>"> <?php esc_html_e( 'days ahead', 'famly-crm' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-tour-location"><?php esc_html_e( 'Where tours meet', 'famly-crm' ); ?></label></th>
+						<td><input type="text" id="fcrm-tour-location" name="<?php echo esc_attr( $name ); ?>[tour_location]" value="<?php echo esc_attr( $s['tour_location'] ); ?>" class="large-text">
+						<p class="description"><?php esc_html_e( 'Optional. Shown in the confirmation email and on the calendar event.', 'famly-crm' ); ?></p></td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'Google Calendar', 'famly-crm' ); ?></h2>
+				<?php $google_key = FCRM_Google::key(); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="fcrm-google-key"><?php esc_html_e( 'Service account key', 'famly-crm' ); ?></label></th>
+						<td>
+							<?php if ( defined( 'FCRM_GOOGLE_KEY_FILE' ) ) : ?>
+								<p><?php esc_html_e( 'Set in wp-config.php.', 'famly-crm' ); ?> <?php echo $google_key ? '<code>' . esc_html( $google_key['client_email'] ) . '</code>' : esc_html__( 'The file could not be read.', 'famly-crm' ); ?></p>
+							<?php else : ?>
+								<?php if ( $google_key ) : ?>
+									<p><?php esc_html_e( 'Saved. The service account is:', 'famly-crm' ); ?> <code><?php echo esc_html( $google_key['client_email'] ); ?></code></p>
+									<p><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[google_key_clear]" value="1"> <?php esc_html_e( 'Remove saved key', 'famly-crm' ); ?></label></p>
+								<?php endif; ?>
+								<textarea id="fcrm-google-key" name="<?php echo esc_attr( $name ); ?>[google_key]" rows="4" class="large-text code" autocomplete="off" spellcheck="false" placeholder="<?php echo $google_key ? esc_attr__( 'Paste a new key file here to replace the saved one.', 'famly-crm' ) : esc_attr__( 'Paste the whole contents of the .json key file here.', 'famly-crm' ); ?>"></textarea>
+								<p class="description"><?php esc_html_e( 'Stored encrypted and never shown again.', 'famly-crm' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-google-calendars"><?php esc_html_e( 'Calendars', 'famly-crm' ); ?></label></th>
+						<td>
+							<textarea id="fcrm-google-calendars" name="<?php echo esc_attr( $name ); ?>[google_calendars]" rows="3" class="regular-text"><?php echo esc_textarea( $s['google_calendars'] ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'Calendar IDs, one per line. For a person\'s main calendar the ID is their email address. With more than one, a time is only offered when all of them are free, and tours go on the first.', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-google-subject"><?php esc_html_e( 'Act as (optional)', 'famly-crm' ); ?></label></th>
+						<td>
+							<input type="email" id="fcrm-google-subject" name="<?php echo esc_attr( $name ); ?>[google_subject]" value="<?php echo esc_attr( $s['google_subject'] ); ?>" class="regular-text">
+							<p class="description"><?php esc_html_e( 'Leave empty if the calendar has been shared with the service account. Fill in the calendar owner\'s email only if a Google Workspace admin has authorised the service account instead (domain-wide delegation).', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Connection', 'famly-crm' ); ?></th>
+						<td>
+							<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_test_google' ), 'fcrm_test_google' ) ); ?>"><?php esc_html_e( 'Test connection', 'famly-crm' ); ?></a>
+							<p class="description"><?php esc_html_e( 'Save changes first. The test reads the calendar and reports how many tour times are free.', 'famly-crm' ); ?></p>
+						</td>
 					</tr>
 				</table>
 

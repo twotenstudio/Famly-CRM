@@ -16,5 +16,8 @@ if ( ! empty( $fcrm_settings['delete_on_remove'] ) ) {
 	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}fcrm_enquiries" ); // phpcs:ignore WordPress.DB
 	delete_option( 'fcrm_settings' );
 	delete_option( 'fcrm_db_version' );
+	delete_option( 'fcrm_google_key' );
+	delete_transient( 'fcrm_google_token' );
+	delete_transient( 'fcrm_tour_busy' );
 	delete_site_transient( 'fcrm_remote_version' );
 }

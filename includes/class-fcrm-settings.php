@@ -21,6 +21,17 @@ class FCRM_Settings {
 			'funded_options'   => "Yes - 15 hours\nYes - 30 hours\nNo\nNot sure",
 			'auto_update'      => 1,
 			'github_token'     => '',
+			'tour_page'        => 0,
+			'tour_after_enquiry' => 1,
+			'tour_length'      => 30,
+			'tour_weekdays'    => array( 1, 2, 3, 4, 5 ),
+			'tour_from'        => '09:00',
+			'tour_to'          => '17:00',
+			'tour_notice'      => 24,
+			'tour_window'      => 28,
+			'tour_location'    => '',
+			'google_calendars' => '',
+			'google_subject'   => '',
 		);
 	}
 
@@ -55,6 +66,23 @@ class FCRM_Settings {
 		}
 		delete_site_transient( 'fcrm_remote_version' );
 
+		// The Google key is kept in its own encrypted option, never in this array.
+		if ( ! empty( $input['google_key_clear'] ) ) {
+			FCRM_Google::delete_key();
+		} elseif ( isset( $input['google_key'] ) && '' !== trim( $input['google_key'] ) ) {
+			// Not run through a text sanitiser: the private key's line breaks must survive.
+			$saved = FCRM_Google::save_key( $input['google_key'] );
+			if ( is_wp_error( $saved ) ) {
+				add_settings_error( self::OPTION, 'fcrm_google_key', $saved->get_error_message() );
+			}
+		}
+		FCRM_Google::forget_token();
+
+		$time = function ( $key, $default ) use ( $input ) {
+			return isset( $input[ $key ] ) && preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $input[ $key ] ) ? $input[ $key ] : $default;
+		};
+		$length = isset( $input['tour_length'] ) ? (int) $input['tour_length'] : 30;
+
 		return array(
 			'notify_email'     => $email,
 			'consent_text'     => isset( $input['consent_text'] ) ? sanitize_textarea_field( $input['consent_text'] ) : '',
@@ -64,6 +92,17 @@ class FCRM_Settings {
 			'funded_options'   => isset( $input['funded_options'] ) ? sanitize_textarea_field( $input['funded_options'] ) : '',
 			'auto_update'      => empty( $input['auto_update'] ) ? 0 : 1,
 			'github_token'     => $token,
+			'tour_page'        => isset( $input['tour_page'] ) ? absint( $input['tour_page'] ) : 0,
+			'tour_after_enquiry' => empty( $input['tour_after_enquiry'] ) ? 0 : 1,
+			'tour_length'      => in_array( $length, array( 15, 30, 60 ), true ) ? $length : 30,
+			'tour_weekdays'    => isset( $input['tour_weekdays'] ) ? array_values( array_intersect( array( 1, 2, 3, 4, 5, 6, 7 ), array_map( 'intval', (array) $input['tour_weekdays'] ) ) ) : array(),
+			'tour_from'        => $time( 'tour_from', '09:00' ),
+			'tour_to'          => $time( 'tour_to', '17:00' ),
+			'tour_notice'      => isset( $input['tour_notice'] ) ? min( 720, absint( $input['tour_notice'] ) ) : 24,
+			'tour_window'      => isset( $input['tour_window'] ) ? min( 90, max( 1, absint( $input['tour_window'] ) ) ) : 28,
+			'tour_location'    => isset( $input['tour_location'] ) ? sanitize_text_field( $input['tour_location'] ) : '',
+			'google_calendars' => isset( $input['google_calendars'] ) ? sanitize_textarea_field( $input['google_calendars'] ) : '',
+			'google_subject'   => isset( $input['google_subject'] ) ? sanitize_email( $input['google_subject'] ) : '',
 		);
 	}
 }

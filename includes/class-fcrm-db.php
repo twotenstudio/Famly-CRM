@@ -49,6 +49,7 @@ class FCRM_DB {
 			updated_at datetime NOT NULL,
 			exported_at datetime DEFAULT NULL,
 			registered_at datetime DEFAULT NULL,
+			tour_at datetime DEFAULT NULL,
 			status varchar(20) NOT NULL DEFAULT 'new',
 			source varchar(20) NOT NULL DEFAULT 'form',
 			child_first_name varchar(200) NOT NULL DEFAULT '',
@@ -153,6 +154,16 @@ class FCRM_DB {
 		$wpdb->update( self::table(), array( 'registered_at' => current_time( 'mysql', true ) ), array( 'id' => (int) $id ) );
 	}
 
+	/**
+	 * Record (or clear) the time of the enquiry's tour, for the list screen.
+	 *
+	 * @param int|null $ts Unix time, or null for no tour.
+	 */
+	public static function set_tour( $id, $ts ) {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::table() . ' SET tour_at = ' . ( $ts ? '%s' : 'NULL' ) . ' WHERE id = %d', array_filter( array( $ts ? gmdate( 'Y-m-d H:i:s', $ts ) : null, (int) $id ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL
+	}
+
 	public static function mark_exported( $ids ) {
 		global $wpdb;
 		foreach ( array_map( 'intval', (array) $ids ) as $id ) {
@@ -255,7 +266,7 @@ class FCRM_DB {
 			array_push( $params, $like, $like, $like, $like );
 		}
 
-		$sortable = array( 'created_at', 'child_last_name', 'start_date', 'status', 'exported_at' );
+		$sortable = array( 'created_at', 'child_last_name', 'start_date', 'status', 'tour_at', 'exported_at' );
 		$orderby  = in_array( $args['orderby'], $sortable, true ) ? $args['orderby'] : 'created_at';
 		$order    = 'ASC' === strtoupper( $args['order'] ) ? 'ASC' : 'DESC';
 		$where    = implode( ' AND ', $where );
@@ -270,7 +281,7 @@ class FCRM_DB {
 
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT id, created_at, exported_at, registered_at, status, source, child_first_name, child_last_name, parent_name, parent_email, parent_phone, start_date, room
+				"SELECT id, created_at, exported_at, registered_at, tour_at, status, source, child_first_name, child_last_name, parent_name, parent_email, parent_phone, start_date, room
 				FROM $table WHERE $where ORDER BY $orderby $order, id DESC LIMIT %d OFFSET %d",
 				$params
 			)

@@ -30,6 +30,7 @@ class FCRM_List_Table extends WP_List_Table {
 			'parent'      => __( 'Parent / carer', 'famly-crm' ),
 			'start_date'  => __( 'Start date', 'famly-crm' ),
 			'status'      => __( 'Stage', 'famly-crm' ),
+			'tour_at'     => __( 'Tour', 'famly-crm' ),
 			'details'     => __( 'Details', 'famly-crm' ),
 			'created_at'  => __( 'Received', 'famly-crm' ),
 			'exported_at' => __( 'Exported', 'famly-crm' ),
@@ -41,6 +42,7 @@ class FCRM_List_Table extends WP_List_Table {
 			'child'       => array( 'child_last_name', false ),
 			'start_date'  => array( 'start_date', false ),
 			'status'      => array( 'status', false ),
+			'tour_at'     => array( 'tour_at', false ),
 			'created_at'  => array( 'created_at', true ),
 			'exported_at' => array( 'exported_at', true ),
 		);

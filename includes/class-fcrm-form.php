@@ -61,7 +61,7 @@ class FCRM_Form {
 	 * Personal registration links
 	 * ------------------------------------------------------------------- */
 
-	private static function link_key( $enquiry ) {
+	public static function link_key( $enquiry ) {
 		return substr( hash_hmac( 'sha256', 'fcrm-reg|' . $enquiry->id . '|' . $enquiry->created_at, wp_salt( 'auth' ) ), 0, 40 );
 	}
 
@@ -90,7 +90,7 @@ class FCRM_Form {
 	 *
 	 * @return object|false|null Enquiry; false for a bad link; null when there is no link.
 	 */
-	private static function linked_enquiry( $source ) {
+	public static function linked_enquiry( $source ) {
 		if ( empty( $source['fcrm_e'] ) && empty( $source['fcrm_k'] ) ) {
 			return null;
 		}
@@ -214,6 +214,14 @@ class FCRM_Form {
 
 		self::notify( $id, $data, $type, (bool) $enquiry );
 		do_action( 'fcrm_form_submitted', $id, $data, $type );
+
+		// Offer a tour straight after a new enquiry.
+		if ( 'enquiry' === $type && FCRM_Settings::get( 'tour_after_enquiry' ) && FCRM_Tours::enabled() ) {
+			$tour = FCRM_Tours::url( FCRM_DB::get( $id ), array( 'fcrm_new' => 1 ) );
+			if ( $tour ) {
+				$done = esc_url_raw( $tour ) . '#fcrm-form';
+			}
+		}
 
 		wp_safe_redirect( $done );
 		exit;

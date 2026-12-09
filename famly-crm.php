@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name:       Famly CRM
- * Description:       Captures nursery enquiries in the shape of Famly's child import template, tracks them through a simple pipeline, and exports selected enquiries as a Famly-ready CSV.
- * Version:           1.0.1
+ * Description:       Captures nursery enquiries, lets parents book a tour against Google Calendar, tracks each enquiry through a simple pipeline, and exports selected enquiries as a Famly-ready CSV.
+ * Version:           1.1.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            TwoTen Studio
@@ -16,8 +16,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'FCRM_VERSION', '1.0.1' );
-define( 'FCRM_DB_VERSION', '2' );
+define( 'FCRM_VERSION', '1.1.0' );
+define( 'FCRM_DB_VERSION', '3' );
 define( 'FCRM_FILE', __FILE__ );
 define( 'FCRM_DIR', plugin_dir_path( __FILE__ ) );
 define( 'FCRM_URL', plugin_dir_url( __FILE__ ) );
@@ -28,6 +28,8 @@ require_once FCRM_DIR . 'includes/class-fcrm-db.php';
 require_once FCRM_DIR . 'includes/class-fcrm-export.php';
 require_once FCRM_DIR . 'includes/class-fcrm-settings.php';
 require_once FCRM_DIR . 'includes/class-fcrm-form.php';
+require_once FCRM_DIR . 'includes/class-fcrm-google.php';
+require_once FCRM_DIR . 'includes/class-fcrm-tours.php';
 require_once FCRM_DIR . 'includes/class-fcrm-privacy.php';
 require_once FCRM_DIR . 'includes/class-fcrm-updater.php';
 
@@ -51,6 +53,7 @@ add_action(
 		}
 
 		FCRM_Form::init();
+		FCRM_Tours::init();
 		FCRM_Privacy::init();
 		FCRM_Updater::init();
 
