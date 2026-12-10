@@ -5,18 +5,21 @@ A WordPress plugin for the start of a nursery's customer pipeline. It collects e
 ## How it works
 
 1. **Enquiry.** A parent fills in the short form (`[fcrm_enquiry_form]`): child, contact details, start date, funded childcare, days wanted.
-2. **Pipeline.** The enquiry appears under **Enquiries** in wp-admin. Staff move it through stages (New, Contacted, Visit booked, Waiting list, Place offered, Accepted, Lost) and add notes.
-3. **Tour.** Straight after enquiring, or from a link staff email, the parent picks a free time (`[fcrm_tour_booking]`). Free times come from Google Calendar and the booking is added to it.
-4. **Full details.** Staff email the parent a personal, single-use link to the full form (`[fcrm_registration_form]`), which collects the rest: health, doctor, both parents and the bill payer.
-5. **Export.** Staff tick the enquiries they want and choose **Download Famly CSV**, then upload the file in Famly.
+2. **Tour.** Inside that form, straight after it, or from a link staff email, the parent picks a free time. Free times come from Google Calendar and the booking is added to it.
+3. **Pipeline.** The enquiry appears under **Enquiries** in wp-admin. Staff move it through stages (New, Contacted, Visit booked, Waiting list, Place offered, Accepted, Lost) and add notes.
+4. **Hand-off to Famly.** Staff tick the enquiries they want and choose **Download Famly CSV**, then upload the file in Famly. Famly collects everything else from there.
 
-Room, bank details and Direct Debit are managed in Famly, so the plugin does not collect them. Their columns are in the CSV, empty, so the file still matches Famly's template.
+The CSV always has every column of Famly's import template so the file matches; columns the plugin does not collect are left empty. Room, bank details and Direct Debit are never collected here.
+
+### Optional second stage
+
+**Enquiries > Settings > Second stage** switches on a longer form (`[fcrm_registration_form]`) for health, doctor, second parent and bill payer details, sent to a parent as a personal single-use link. It is off by default; while off, the back end shows only what the enquiry form asks for.
 
 ## Setup
 
 1. Install and activate the plugin.
-2. Put `[fcrm_enquiry_form]`, `[fcrm_tour_booking]` and `[fcrm_registration_form]` each on its own page.
-3. In **Enquiries > Settings**, choose the tour and registration pages.
+2. Put `[fcrm_enquiry_form]` on the enquiry page and `[fcrm_tour_booking]` on a separate page.
+3. In **Enquiries > Settings**, choose the tour page and connect Google Calendar.
 
 ## More than one nursery
 

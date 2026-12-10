@@ -475,12 +475,18 @@ class FCRM_Admin {
 
 			<div class="fcrm-columns">
 				<div class="fcrm-main">
+					<?php $admin_fields = FCRM_Fields::admin_fields(); ?>
 					<?php foreach ( self::admin_groups() as $group => $group_title ) : ?>
+						<?php
+						if ( ! wp_list_filter( $admin_fields, array( 'group' => $group ) ) ) {
+							continue;
+						}
+						?>
 						<div class="postbox">
 							<div class="postbox-header"><h2><?php echo esc_html( $group_title ); ?></h2></div>
 							<div class="inside fcrm-fields">
 								<?php
-								foreach ( FCRM_Fields::stored() as $key => $def ) {
+								foreach ( $admin_fields as $key => $def ) {
 									if ( $def['group'] !== $group ) {
 										continue;
 									}
@@ -599,6 +605,7 @@ class FCRM_Admin {
 							</div>
 						</div>
 
+						<?php if ( FCRM_Settings::get( 'full_details' ) ) : ?>
 						<div class="postbox">
 							<div class="postbox-header"><h2><?php esc_html_e( 'Full details', 'famly-crm' ); ?></h2></div>
 							<div class="inside">
@@ -634,6 +641,7 @@ class FCRM_Admin {
 								<?php endif; ?>
 							</div>
 						</div>
+						<?php endif; ?>
 
 						<div class="postbox">
 							<div class="postbox-header"><h2><?php esc_html_e( 'Send to Famly', 'famly-crm' ); ?></h2></div>
@@ -683,7 +691,7 @@ class FCRM_Admin {
 		$post    = wp_unslash( $_POST );
 		$id      = isset( $post['id'] ) ? (int) $post['id'] : 0;
 		$status  = isset( $post['status'] ) ? sanitize_key( $post['status'] ) : 'new';
-		$fields  = FCRM_Fields::stored();
+		$fields  = FCRM_Fields::admin_fields();
 		$data    = FCRM_Fields::sanitize_all( isset( $post['fcrm'] ) && is_array( $post['fcrm'] ) ? $post['fcrm'] : array(), $fields );
 		$back    = self::list_url( array( 'action' => 'edit', 'id' => $id ) );
 		$enquiry = $id ? FCRM_DB::get( $id ) : null;
@@ -705,17 +713,15 @@ class FCRM_Admin {
 		}
 
 		if ( $enquiry ) {
-			// Keep bookkeeping values (such as the consent time) that are not form fields.
-			foreach ( $enquiry->data as $key => $value ) {
-				if ( '_' === substr( $key, 0, 1 ) ) {
-					$data[ $key ] = $value;
-				}
-			}
+			// Keep everything this screen did not show: bookkeeping values (such as
+			// the consent time) and any details that are hidden at the moment.
+			$data = array_merge( $enquiry->data, $data );
 			if ( isset( $post['site'] ) ) {
 				$data['_site'] = substr( sanitize_key( $post['site'] ), 0, 50 );
 			}
 			FCRM_DB::update( $id, $data, $status );
 		} else {
+			$data          = array_merge( array_fill_keys( array_keys( FCRM_Fields::stored() ), '' ), $data );
 			$data['_site'] = isset( $post['site'] ) ? substr( sanitize_key( $post['site'] ), 0, 50 ) : '';
 			$id            = FCRM_DB::insert( $data, 'manual', isset( FCRM_DB::statuses()[ $status ] ) ? $status : 'new' );
 			$back = self::list_url( array( 'action' => 'edit', 'id' => $id ) );
@@ -790,7 +796,7 @@ class FCRM_Admin {
 
 				<h2><?php esc_html_e( 'Enquiry form', 'famly-crm' ); ?></h2>
 				<p><code>[fcrm_enquiry_form]</code> <?php esc_html_e( 'is the short first-contact form. Put it on the page where parents enquire.', 'famly-crm' ); ?><br>
-				<code>[fcrm_registration_form]</code> <?php esc_html_e( 'is the full form that collects the rest of the family\'s details. Put it on its own page and choose that page below.', 'famly-crm' ); ?></p>
+				<?php if ( $s['full_details'] ) : ?><code>[fcrm_registration_form]</code> <?php esc_html_e( 'is the full form that collects the rest of the family\'s details. Put it on its own page and choose that page below.', 'famly-crm' ); ?><?php endif; ?></p>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="fcrm-sites"><?php esc_html_e( 'Nurseries', 'famly-crm' ); ?></label></th>
@@ -799,6 +805,12 @@ class FCRM_Admin {
 							<p class="description"><?php esc_html_e( 'For more than one nursery. One per line: short code | name | address. Then say which nursery each form is for in its shortcode:', 'famly-crm' ); ?> <code>[fcrm_enquiry_form site="deptford"]</code>. <?php esc_html_e( 'The address is used for that nursery\'s tours.', 'famly-crm' ); ?></p>
 						</td>
 					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Second stage', 'famly-crm' ); ?></th>
+						<td><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[full_details]" value="1"<?php checked( $s['full_details'] ); ?>> <?php esc_html_e( 'Collect full registration details here', 'famly-crm' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Off: the plugin handles the enquiry and the tour, and Famly collects everything else after you import the CSV. On: parents can be sent a link to a longer form (health, doctor, second parent, bill payer) and staff see those details here.', 'famly-crm' ); ?></p></td>
+					</tr>
+					<?php if ( $s['full_details'] ) : ?>
 					<tr>
 						<th scope="row"><label for="fcrm-reg-page"><?php esc_html_e( 'Registration page', 'famly-crm' ); ?></label></th>
 						<td>
@@ -816,6 +828,9 @@ class FCRM_Admin {
 							<p class="description"><?php esc_html_e( 'The page holding [fcrm_registration_form]. Each enquiry gets a personal link to it that you can email to the parent.', 'famly-crm' ); ?></p>
 						</td>
 					</tr>
+					<?php else : ?>
+						<input type="hidden" name="<?php echo esc_attr( $name ); ?>[registration_page]" value="<?php echo (int) $s['registration_page']; ?>">
+					<?php endif; ?>
 					<tr>
 						<th scope="row"><label for="fcrm-funded"><?php esc_html_e( 'Funded childcare answers', 'famly-crm' ); ?></label></th>
 						<td>

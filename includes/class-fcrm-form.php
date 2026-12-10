@@ -129,6 +129,9 @@ class FCRM_Form {
 		// phpcs:enable
 
 		$type = 'registration' === $post['fcrm_form'] ? 'registration' : 'enquiry';
+		if ( 'registration' === $type && ! FCRM_Settings::get( 'full_details' ) ) {
+			return;
+		}
 		$done = esc_url_raw( add_query_arg( 'fcrm_sent', $type, remove_query_arg( array( 'fcrm_e', 'fcrm_k' ) ) ) ) . '#fcrm-form';
 
 		// Spam traps can be switched off in settings so form-filler tools can be used for testing.
@@ -411,6 +414,9 @@ class FCRM_Form {
 	}
 
 	public static function registration_shortcode( $atts = array() ) {
+		if ( ! FCRM_Settings::get( 'full_details' ) ) {
+			return ''; // The second stage is switched off.
+		}
 		self::$site = self::clean_site( isset( $atts['site'] ) ? $atts['site'] : '' );
 		ob_start();
 		self::open( 'registration' );

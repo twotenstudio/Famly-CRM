@@ -24,7 +24,7 @@ class FCRM_List_Table extends WP_List_Table {
 	}
 
 	public function get_columns() {
-		return array(
+		$columns = array(
 			'cb'          => '<input type="checkbox">',
 			'child'       => __( 'Child', 'famly-crm' ),
 			'parent'      => __( 'Parent / carer', 'famly-crm' ),
@@ -36,6 +36,10 @@ class FCRM_List_Table extends WP_List_Table {
 			'created_at'  => __( 'Received', 'famly-crm' ),
 			'exported_at' => __( 'Exported', 'famly-crm' ),
 		);
+		if ( ! FCRM_Settings::get( 'full_details' ) ) {
+			unset( $columns['details'] );
+		}
+		return $columns;
 	}
 
 	protected function get_sortable_columns() {

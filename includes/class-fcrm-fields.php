@@ -195,6 +195,25 @@ class FCRM_Fields {
 	}
 
 	/**
+	 * The fields staff see and edit in the back end.
+	 *
+	 * While the second stage (full registration details) is switched off,
+	 * that is only what the enquiry form asks for. Everything else stays in
+	 * the Famly CSV as an empty column.
+	 */
+	public static function admin_fields() {
+		$stored = self::stored();
+		if ( FCRM_Settings::get( 'full_details' ) ) {
+			return $stored;
+		}
+		$keys = array_keys( self::extras() );
+		foreach ( self::enquiry_form() as $section ) {
+			$keys = array_merge( $keys, array_keys( $section['fields'] ) );
+		}
+		return array_intersect_key( $stored, array_flip( $keys ) );
+	}
+
+	/**
 	 * A plain name for a field, for admin screens and messages.
 	 */
 	public static function name( $def ) {
