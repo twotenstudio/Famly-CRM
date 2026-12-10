@@ -225,6 +225,7 @@ class FCRM_Tours {
 		$end    = $start + self::length() * MINUTE_IN_SECONDS;
 		$parent = trim( $d['parent1_first_name'] . ' ' . $d['parent1_last_name'] );
 		$site   = isset( $d['_site'] ) ? $d['_site'] : '';
+		$site_slug = $site;
 		$sites  = FCRM_Settings::sites();
 		// A nursery's own address wins over the general meeting place.
 		$where  = isset( $sites[ $site ] ) && '' !== $sites[ $site ]['address'] ? $sites[ $site ]['address'] : trim( (string) FCRM_Settings::get( 'tour_location' ) );
@@ -271,13 +272,34 @@ class FCRM_Tours {
 
 		$to = FCRM_Settings::get( 'notify_email' );
 		if ( $to ) {
-			$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-			wp_mail(
+			$site    = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+			$summary = ucfirst( $label . sprintf( __( 'nursery tour: %1$s (%2$s)', 'famly-crm' ), $parent, $d['child_first_name'] ) );
+			$details = implode(
+				"\n",
+				array_filter(
+					array(
+						__( 'When:', 'famly-crm' ) . ' ' . self::format( $start ),
+						$where ? __( 'Where:', 'famly-crm' ) . ' ' . $where : '',
+						'' !== $site_slug ? __( 'Nursery:', 'famly-crm' ) . ' ' . FCRM_Settings::site_name( $site_slug ) : '',
+						__( 'Parent:', 'famly-crm' ) . ' ' . $parent,
+						$d['parent1_phone'] ? __( 'Phone:', 'famly-crm' ) . ' ' . $d['parent1_phone'] : '',
+						__( 'Email:', 'famly-crm' ) . ' ' . $d['parent1_email'],
+						__( 'Child:', 'famly-crm' ) . ' ' . trim( $d['child_first_name'] . ' ' . $d['child_last_name'] ),
+					)
+				)
+			);
+			self::mail_with_event(
 				$to,
-				/* translators: %s: site name */
-				sprintf( __( '[%s] Tour booked', 'famly-crm' ), $site ),
-				/* translators: 1: parent name, 2: date and time, 3: admin URL */
-				sprintf( __( "%1\$s has booked a tour for %2\$s. It is on the calendar.\n\n%3\$s", 'famly-crm' ), $parent, self::format( $start ), admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $enquiry->id ) )
+				/* translators: 1: site name, 2: date and time */
+				sprintf( __( '[%1$s] Tour booked: %2$s', 'famly-crm' ), $site, self::format( $start ) ),
+				__( 'A tour has been booked and added to the calendar.', 'famly-crm' ) . "\n\n" . $details . "\n\n" . __( 'The attached calendar file is for staff who do not share that calendar.', 'famly-crm' ) . "\n\n" . admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $enquiry->id ),
+				'',
+				'staff-' . $enquiry->id,
+				$start,
+				$end,
+				$summary,
+				$where,
+				$details
 			);
 		}
 
@@ -306,6 +328,16 @@ class FCRM_Tours {
 			$site
 		);
 
+		$mail  = apply_filters( 'fcrm_tour_email', compact( 'subject', 'body' ), $enquiry, $start );
+		$reply = FCRM_Settings::get( 'notify_email' );
+		/* translators: %s: site name */
+		self::mail_with_event( $to, $mail['subject'], $mail['body'], $reply ? array( 'Reply-To: ' . $reply ) : '', 'parent-' . $enquiry->id, $start, $end, sprintf( __( 'Tour at %s', 'famly-crm' ), $site ), $where );
+	}
+
+	/**
+	 * Send an email with a calendar file (.ics) attached for one event.
+	 */
+	private static function mail_with_event( $to, $subject, $body, $headers, $uid, $start, $end, $summary, $where, $description = '' ) {
 		$esc = function ( $text ) {
 			return str_replace( array( '\\', ';', ',', "\n" ), array( '\\\\', '\;', '\,', '\n' ), $text );
 		};
@@ -318,13 +350,13 @@ class FCRM_Tours {
 					'PRODID:-//Famly CRM//EN',
 					'METHOD:PUBLISH',
 					'BEGIN:VEVENT',
-					'UID:fcrm-tour-' . $enquiry->id . '-' . $start . '@' . wp_parse_url( home_url(), PHP_URL_HOST ),
+					'UID:fcrm-tour-' . $uid . '-' . $start . '@' . wp_parse_url( home_url(), PHP_URL_HOST ),
 					'DTSTAMP:' . gmdate( 'Ymd\THis\Z' ),
 					'DTSTART:' . gmdate( 'Ymd\THis\Z', $start ),
 					'DTEND:' . gmdate( 'Ymd\THis\Z', $end ),
-					/* translators: %s: site name */
-					'SUMMARY:' . $esc( sprintf( __( 'Tour at %s', 'famly-crm' ), $site ) ),
+					'SUMMARY:' . $esc( $summary ),
 					$where ? 'LOCATION:' . $esc( $where ) : '',
+					$description ? 'DESCRIPTION:' . $esc( $description ) : '',
 					'END:VEVENT',
 					'END:VCALENDAR',
 				)
@@ -332,11 +364,9 @@ class FCRM_Tours {
 		) . "\r\n";
 
 		$file = trailingslashit( get_temp_dir() ) . 'nursery-tour-' . wp_generate_password( 10, false ) . '.ics';
-		$mail = apply_filters( 'fcrm_tour_email', compact( 'subject', 'body' ), $enquiry, $start );
 		// phpcs:ignore WordPress.WP.AlternativeFunctions
 		$attachments = false !== file_put_contents( $file, $ics ) ? array( $file ) : array();
-		$reply = FCRM_Settings::get( 'notify_email' );
-		wp_mail( $to, $mail['subject'], $mail['body'], $reply ? array( 'Reply-To: ' . $reply ) : '', $attachments );
+		wp_mail( $to, $subject, $body, $headers, $attachments );
 		if ( $attachments ) {
 			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
