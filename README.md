@@ -24,15 +24,31 @@ List the nurseries in **Enquiries > Settings > Nurseries**, one per line as `sho
 
 ## Tour booking and Google Calendar
 
-The plugin reads when the chosen calendar is busy and adds tour events to it. It uses a Google service account, so nobody has to stay signed in.
+The plugin reads when the connected calendars are busy and adds tour events to one of them. A time is offered only when every connected calendar is free.
 
-1. In [Google Cloud Console](https://console.cloud.google.com/), create a project, enable the **Google Calendar API**, and create a **service account**. Under its Keys tab, add a JSON key and download it.
-2. Give the service account access to the calendar, one of two ways:
-   - **Share the calendar** with the service account's email address, with "Make changes to events". Google Workspace may block this for addresses outside the organisation; if so, use the next option or ask the Workspace admin to allow it.
-   - **Domain-wide delegation** (Google Workspace). In the Admin console under Security > API controls > Domain-wide delegation, a Workspace admin adds the service account's client ID with these scopes: `https://www.googleapis.com/auth/calendar.events` and `https://www.googleapis.com/auth/calendar.freebusy`. Then put the calendar owner's email in the plugin's "Act as" setting.
-3. In **Enquiries > Settings**: paste the JSON key, enter the calendar ID (for a person's main calendar, their email address), choose the tour page, save, and press **Test connection**.
+### Sign in with Google (recommended)
 
-Tour length is 15, 30 or 60 minutes. The days and hours in settings are outer limits; inside them a time is offered whenever the calendar is free. Several calendars can be listed: a time is then offered only when all are free, and tours go on the first.
+Each calendar owner signs in once. You need an OAuth client from a Google Cloud project:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
+2. Under **Google Auth Platform** (OAuth consent screen), set the audience to **External** and add the scopes `.../auth/calendar.events` and `.../auth/calendar.freebusy`. Then **publish the app** (status "In production"). Left in "Testing", every sign-in lapses after seven days.
+3. Create an **OAuth client ID** of type **Web application**. Under "Authorised redirect URIs" add the Redirect URI shown in **Enquiries > Settings > Google sign-in setup**.
+4. Paste the client ID and secret into those settings and save.
+5. Press **Sign in with Google** to connect your own calendar, or **Get a link to send to someone** for a calendar owner who has no login on the site. The link works once and expires after seven days.
+
+Until Google has verified the app, people signing in see an "unverified app" warning and click through it once (Advanced > Go to ...). They must tick both calendar permissions. If their Google Workspace blocks unverified apps, their admin has to allow this one.
+
+If someone later withdraws access, tours stop being offered until they sign in again; the plugin emails the alert address and shows a warning in wp-admin.
+
+### Service account (alternative)
+
+1. In the same Cloud project, create a **service account** and download a JSON key.
+2. Either share each calendar with the service account's email address ("Make changes to events"), or have a Workspace admin grant it domain-wide delegation for `https://www.googleapis.com/auth/calendar.events` and `https://www.googleapis.com/auth/calendar.freebusy` and fill in "Act as".
+3. Paste the key and list the calendar IDs in settings.
+
+### Tour settings
+
+Tour length is 15, 30 or 60 minutes. The days and hours in settings are outer limits; inside them a time is offered whenever the calendars are free. With more than one calendar connected, choose which one tours are added to.
 
 The parent gets a confirmation email with a calendar file. Staff can cancel a tour from the enquiry, which removes it from the calendar.
 

@@ -17,6 +17,7 @@ if ( ! empty( $fcrm_settings['delete_on_remove'] ) ) {
 	delete_option( 'fcrm_settings' );
 	delete_option( 'fcrm_db_version' );
 	delete_option( 'fcrm_google_key' );
+	delete_option( 'fcrm_google_accounts' );
 	delete_transient( 'fcrm_google_token' );
 	delete_transient( 'fcrm_tour_busy' );
 	delete_site_transient( 'fcrm_remote_version' );

@@ -222,6 +222,7 @@ class FCRM_Tours {
 		$d['_tour_start']    = $start;
 		$d['_tour_event']    = $event['id'];
 		$d['_tour_calendar'] = $event['calendar'];
+		$d['_tour_account']  = $event['account'];
 		FCRM_DB::update( $enquiry->id, $d, in_array( $enquiry->status, array( 'new', 'contacted' ), true ) ? 'visit' : null );
 		FCRM_DB::set_tour( $enquiry->id, $start );
 		/* translators: %s: date and time */
@@ -311,12 +312,12 @@ class FCRM_Tours {
 	public static function cancel( $enquiry ) {
 		$d = $enquiry->data;
 		if ( ! empty( $d['_tour_event'] ) && ! empty( $d['_tour_calendar'] ) ) {
-			$deleted = FCRM_Google::delete_event( $d['_tour_calendar'], $d['_tour_event'] );
+			$deleted = FCRM_Google::delete_event( $d['_tour_calendar'], $d['_tour_event'], isset( $d['_tour_account'] ) ? $d['_tour_account'] : '' );
 			if ( is_wp_error( $deleted ) ) {
 				return $deleted;
 			}
 		}
-		unset( $d['_tour_start'], $d['_tour_event'], $d['_tour_calendar'] );
+		unset( $d['_tour_start'], $d['_tour_event'], $d['_tour_calendar'], $d['_tour_account'] );
 		FCRM_DB::update( $enquiry->id, $d );
 		FCRM_DB::set_tour( $enquiry->id, null );
 		FCRM_DB::add_note( $enquiry->id, __( 'Tour cancelled.', 'famly-crm' ) );

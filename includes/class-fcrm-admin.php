@@ -23,6 +23,14 @@ class FCRM_Admin {
 		add_action( 'admin_post_fcrm_send_tour_link', array( __CLASS__, 'send_tour_link' ) );
 		add_action( 'admin_post_fcrm_cancel_tour', array( __CLASS__, 'cancel_tour' ) );
 		add_action( 'admin_post_fcrm_test_google', array( __CLASS__, 'test_google' ) );
+		add_action( 'admin_post_fcrm_google_connect', array( __CLASS__, 'google_connect' ) );
+		add_action( 'admin_post_fcrm_google_disconnect', array( __CLASS__, 'google_disconnect' ) );
+		// Starting and finishing a sign-in also work without a WordPress login,
+		// so a calendar owner who has no account here can use a link sent to them.
+		foreach ( array( 'admin_post_', 'admin_post_nopriv_' ) as $hook ) {
+			add_action( $hook . 'fcrm_google_start', array( __CLASS__, 'google_start' ) );
+			add_action( $hook . 'fcrm_google_callback', array( __CLASS__, 'google_callback' ) );
+		}
 		add_action( 'admin_post_fcrm_check_updates', array( __CLASS__, 'check_updates' ) );
 		add_filter( 'plugin_action_links_' . plugin_basename( FCRM_FILE ), array( __CLASS__, 'plugin_links' ) );
 	}
@@ -47,6 +55,17 @@ class FCRM_Admin {
 	}
 
 	private static function show_notice() {
+		foreach ( FCRM_Google::accounts() as $account ) {
+			if ( ! empty( $account['broken'] ) ) {
+				printf(
+					'<div class="notice notice-error"><p>%s <a href="%s">%s</a></p></div>',
+					/* translators: %s: email address */
+					esc_html( sprintf( __( 'Parents cannot book tours online: the Google Calendar for %s needs to sign in again.', 'famly-crm' ), $account['email'] ) ),
+					esc_url( admin_url( 'admin.php?page=fcrm-settings' ) ),
+					esc_html__( 'Open settings', 'famly-crm' )
+				);
+			}
+		}
 		$key    = 'fcrm_notice_' . get_current_user_id();
 		$notice = get_transient( $key );
 		if ( is_array( $notice ) ) {
@@ -222,6 +241,83 @@ class FCRM_Admin {
 		}
 
 		wp_safe_redirect( self::list_url( array( 'action' => 'edit', 'id' => $id ) ) );
+		exit;
+	}
+
+	/**
+	 * "Connect a calendar" and "Get a link to send": both start a one-use connection.
+	 */
+	public static function google_connect() {
+		self::guard( 'fcrm_google_connect' );
+		$link = FCRM_Google::connect_link();
+
+		if ( is_wp_error( $link ) ) {
+			self::notice( esc_html( $link->get_error_message() ), 'error' );
+		} elseif ( empty( $_GET['share'] ) ) {
+			wp_redirect( $link ); // phpcs:ignore WordPress.Security.SafeRedirect -- our own admin-post URL.
+			exit;
+		} else {
+			self::notice(
+				esc_html__( 'Send this link to the calendar\'s owner. They sign in with Google and approve access; they do not need a login here. It works once and expires in 7 days.', 'famly-crm' )
+				. '<br><code>' . esc_html( $link ) . '</code>',
+				'info'
+			);
+		}
+		wp_safe_redirect( admin_url( 'admin.php?page=fcrm-settings' ) );
+		exit;
+	}
+
+	/**
+	 * Send whoever opened a connection link on to Google's sign-in.
+	 */
+	public static function google_start() {
+		$state = isset( $_GET['state'] ) ? preg_replace( '/[^A-Za-z0-9]/', '', wp_unslash( $_GET['state'] ) ) : ''; // phpcs:ignore WordPress.Security
+		$url   = FCRM_Google::auth_url( $state );
+		if ( is_wp_error( $url ) ) {
+			wp_die( esc_html( $url->get_error_message() ), esc_html__( 'Connect Google Calendar', 'famly-crm' ), array( 'response' => 400 ) );
+		}
+		wp_redirect( $url ); // phpcs:ignore WordPress.Security.SafeRedirect -- Google's sign-in.
+		exit;
+	}
+
+	/**
+	 * Google sends the person back here after they approve (or refuse).
+	 */
+	public static function google_callback() {
+		// phpcs:disable WordPress.Security.NonceVerification -- checked against the one-use state value.
+		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
+		$code  = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : '';
+		$error = isset( $_GET['error'] ) ? sanitize_text_field( wp_unslash( $_GET['error'] ) ) : '';
+		// phpcs:enable
+
+		if ( $error || ! $code ) {
+			$result = new WP_Error( 'fcrm_google', 'access_denied' === $error ? __( 'Not connected: access was not approved on Google\'s screen.', 'famly-crm' ) : __( 'Not connected: Google did not complete the sign-in.', 'famly-crm' ) );
+		} else {
+			$result = FCRM_Google::finish_connect( $state, $code );
+		}
+
+		/* translators: %s: email address */
+		$message = is_wp_error( $result ) ? $result->get_error_message() : sprintf( __( 'Connected the calendar for %s.', 'famly-crm' ), $result );
+
+		if ( current_user_can( fcrm_capability() ) ) {
+			self::notice( esc_html( $message ), is_wp_error( $result ) ? 'error' : 'success' );
+			wp_safe_redirect( admin_url( 'admin.php?page=fcrm-settings' ) );
+			exit;
+		}
+		wp_die(
+			'<p>' . esc_html( $message ) . '</p>' . ( is_wp_error( $result ) ? '' : '<p>' . esc_html__( 'You can close this window.', 'famly-crm' ) . '</p>' ),
+			esc_html__( 'Connect Google Calendar', 'famly-crm' ),
+			array( 'response' => is_wp_error( $result ) ? 400 : 200 )
+		);
+	}
+
+	public static function google_disconnect() {
+		self::guard( 'fcrm_google_disconnect' );
+		$email = isset( $_GET['email'] ) ? sanitize_email( wp_unslash( $_GET['email'] ) ) : '';
+		FCRM_Google::disconnect( $email );
+		/* translators: %s: email address */
+		self::notice( sprintf( esc_html__( 'Disconnected %s.', 'famly-crm' ), esc_html( $email ) ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=fcrm-settings' ) );
 		exit;
 	}
 
@@ -775,7 +871,106 @@ class FCRM_Admin {
 				</table>
 
 				<h2><?php esc_html_e( 'Google Calendar', 'famly-crm' ); ?></h2>
-				<?php $google_key = FCRM_Google::key(); ?>
+				<?php
+				$google_key      = FCRM_Google::key();
+				$google_client   = FCRM_Google::client();
+				$google_accounts = FCRM_Google::accounts();
+				$google_targets  = FCRM_Google::targets();
+				$connect_url     = wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_google_connect' ), 'fcrm_google_connect' );
+				?>
+				<p><?php esc_html_e( 'Tour times are offered only when every connected calendar is free.', 'famly-crm' ); ?></p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Connected calendars', 'famly-crm' ); ?></th>
+						<td>
+							<?php if ( ! $google_accounts ) : ?>
+								<p class="fcrm-muted"><?php esc_html_e( 'Nobody has signed in yet.', 'famly-crm' ); ?></p>
+							<?php endif; ?>
+							<?php foreach ( $google_accounts as $account ) : ?>
+								<p>
+									<strong><?php echo esc_html( $account['email'] ); ?></strong>
+									<?php if ( ! empty( $account['broken'] ) ) : ?>
+										<span class="fcrm-warn"><?php esc_html_e( 'needs to sign in again', 'famly-crm' ); ?></span>
+									<?php else : ?>
+										<span class="fcrm-muted">
+											<?php
+											/* translators: %s: date */
+											printf( esc_html__( 'connected %s', 'famly-crm' ), esc_html( wp_date( get_option( 'date_format' ), (int) $account['connected'] ) ) );
+											?>
+										</span>
+									<?php endif; ?>
+									&nbsp;<a class="fcrm-confirm fcrm-delete" data-confirm="<?php esc_attr_e( 'Disconnect this calendar? Tours will no longer check it.', 'famly-crm' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_google_disconnect&email=' . rawurlencode( $account['email'] ) ), 'fcrm_google_disconnect' ) ); ?>"><?php esc_html_e( 'Disconnect', 'famly-crm' ); ?></a>
+								</p>
+							<?php endforeach; ?>
+							<?php if ( $google_client ) : ?>
+								<p>
+									<a class="button button-primary" href="<?php echo esc_url( $connect_url ); ?>"><?php esc_html_e( 'Sign in with Google', 'famly-crm' ); ?></a>
+									<a class="button" href="<?php echo esc_url( add_query_arg( 'share', 1, $connect_url ) ); ?>"><?php esc_html_e( 'Get a link to send to someone', 'famly-crm' ); ?></a>
+								</p>
+								<p class="description"><?php esc_html_e( 'Sign in yourself to connect your own calendar, or send the link to the calendar\'s owner. Tick both calendar permissions on Google\'s screen.', 'famly-crm' ); ?></p>
+							<?php else : ?>
+								<p class="description"><?php esc_html_e( 'Save a Google client ID and secret below to switch on "Sign in with Google".', 'famly-crm' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+					<?php if ( count( $google_targets ) > 1 ) : ?>
+						<tr>
+							<th scope="row"><label for="fcrm-tour-calendar"><?php esc_html_e( 'Add tours to', 'famly-crm' ); ?></label></th>
+							<td>
+								<select id="fcrm-tour-calendar" name="<?php echo esc_attr( $name ); ?>[tour_calendar]">
+									<?php foreach ( $google_targets as $target_key => $target ) : ?>
+										<option value="<?php echo esc_attr( $target_key ); ?>"<?php selected( $target_key, $s['tour_calendar'] ); ?>><?php echo esc_html( $target['label'] ); ?></option>
+									<?php endforeach; ?>
+								</select>
+							</td>
+						</tr>
+					<?php else : ?>
+						<input type="hidden" name="<?php echo esc_attr( $name ); ?>[tour_calendar]" value="<?php echo esc_attr( $s['tour_calendar'] ); ?>">
+					<?php endif; ?>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Connection', 'famly-crm' ); ?></th>
+						<td>
+							<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_test_google' ), 'fcrm_test_google' ) ); ?>"><?php esc_html_e( 'Test connection', 'famly-crm' ); ?></a>
+							<p class="description"><?php esc_html_e( 'Reads the calendars and reports how many tour times are free.', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
+				</table>
+
+				<h3><?php esc_html_e( 'Google sign-in setup', 'famly-crm' ); ?></h3>
+				<p><?php esc_html_e( 'From an OAuth client (type "Web application") in your Google Cloud project.', 'famly-crm' ); ?></p>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Redirect URI', 'famly-crm' ); ?></th>
+						<td>
+							<input type="text" readonly class="large-text code" onclick="this.select()" value="<?php echo esc_attr( FCRM_Google::redirect_uri() ); ?>">
+							<p class="description"><?php esc_html_e( 'Add this, exactly, under "Authorised redirect URIs" on the OAuth client.', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-google-client-id"><?php esc_html_e( 'Client ID', 'famly-crm' ); ?></label></th>
+						<td>
+							<?php if ( defined( 'FCRM_GOOGLE_CLIENT_ID' ) ) : ?>
+								<p><?php esc_html_e( 'Set in wp-config.php.', 'famly-crm' ); ?></p>
+							<?php else : ?>
+								<input type="text" id="fcrm-google-client-id" name="<?php echo esc_attr( $name ); ?>[google_client_id]" value="<?php echo esc_attr( $s['google_client_id'] ); ?>" class="large-text code" autocomplete="off" spellcheck="false">
+							<?php endif; ?>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-google-client-secret"><?php esc_html_e( 'Client secret', 'famly-crm' ); ?></label></th>
+						<td>
+							<?php if ( defined( 'FCRM_GOOGLE_CLIENT_SECRET' ) ) : ?>
+								<p><?php esc_html_e( 'Set in wp-config.php.', 'famly-crm' ); ?></p>
+							<?php else : ?>
+								<input type="password" id="fcrm-google-client-secret" name="<?php echo esc_attr( $name ); ?>[google_client_secret]" value="" class="regular-text" autocomplete="new-password" placeholder="<?php echo $s['google_client_secret'] ? esc_attr__( 'Saved. Type to replace.', 'famly-crm' ) : ''; ?>">
+								<p class="description"><?php esc_html_e( 'Stored encrypted and never shown again.', 'famly-crm' ); ?></p>
+							<?php endif; ?>
+						</td>
+					</tr>
+				</table>
+
+				<h3><?php esc_html_e( 'Service account (alternative)', 'famly-crm' ); ?></h3>
+				<p><?php esc_html_e( 'Only needed if you would rather not use sign-in. Leave empty otherwise.', 'famly-crm' ); ?></p>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><label for="fcrm-google-key"><?php esc_html_e( 'Service account key', 'famly-crm' ); ?></label></th>
@@ -796,7 +991,7 @@ class FCRM_Admin {
 						<th scope="row"><label for="fcrm-google-calendars"><?php esc_html_e( 'Calendars', 'famly-crm' ); ?></label></th>
 						<td>
 							<textarea id="fcrm-google-calendars" name="<?php echo esc_attr( $name ); ?>[google_calendars]" rows="3" class="regular-text"><?php echo esc_textarea( $s['google_calendars'] ); ?></textarea>
-							<p class="description"><?php esc_html_e( 'Calendar IDs, one per line. For a person\'s main calendar the ID is their email address. With more than one, a time is only offered when all of them are free, and tours go on the first.', 'famly-crm' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Calendar IDs, one per line. For a person\'s main calendar the ID is their email address. Each must be shared with the service account.', 'famly-crm' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -804,13 +999,6 @@ class FCRM_Admin {
 						<td>
 							<input type="email" id="fcrm-google-subject" name="<?php echo esc_attr( $name ); ?>[google_subject]" value="<?php echo esc_attr( $s['google_subject'] ); ?>" class="regular-text">
 							<p class="description"><?php esc_html_e( 'Leave empty if the calendar has been shared with the service account. Fill in the calendar owner\'s email only if a Google Workspace admin has authorised the service account instead (domain-wide delegation).', 'famly-crm' ); ?></p>
-						</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Connection', 'famly-crm' ); ?></th>
-						<td>
-							<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_test_google' ), 'fcrm_test_google' ) ); ?>"><?php esc_html_e( 'Test connection', 'famly-crm' ); ?></a>
-							<p class="description"><?php esc_html_e( 'Save changes first. The test reads the calendar and reports how many tour times are free.', 'famly-crm' ); ?></p>
 						</td>
 					</tr>
 				</table>

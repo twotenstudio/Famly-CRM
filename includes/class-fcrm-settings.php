@@ -33,6 +33,9 @@ class FCRM_Settings {
 			'tour_location'    => '',
 			'google_calendars' => '',
 			'google_subject'   => '',
+			'google_client_id' => '',
+			'google_client_secret' => '',
+			'tour_calendar'    => '',
 		);
 	}
 
@@ -114,6 +117,11 @@ class FCRM_Settings {
 		}
 		FCRM_Google::forget_token();
 
+		// The client secret is stored encrypted and never printed back, so an
+		// empty field means "keep the one already saved".
+		$secret = isset( $input['google_client_secret'] ) ? trim( sanitize_text_field( $input['google_client_secret'] ) ) : '';
+		$secret = '' !== $secret ? FCRM_Crypto::encrypt( $secret ) : (string) self::get( 'google_client_secret' );
+
 		$time = function ( $key, $default ) use ( $input ) {
 			return isset( $input[ $key ] ) && preg_match( '/^([01]\d|2[0-3]):[0-5]\d$/', $input[ $key ] ) ? $input[ $key ] : $default;
 		};
@@ -140,6 +148,9 @@ class FCRM_Settings {
 			'tour_location'    => isset( $input['tour_location'] ) ? sanitize_text_field( $input['tour_location'] ) : '',
 			'google_calendars' => isset( $input['google_calendars'] ) ? sanitize_textarea_field( $input['google_calendars'] ) : '',
 			'google_subject'   => isset( $input['google_subject'] ) ? sanitize_email( $input['google_subject'] ) : '',
+			'google_client_id' => isset( $input['google_client_id'] ) ? trim( sanitize_text_field( $input['google_client_id'] ) ) : '',
+			'google_client_secret' => $secret,
+			'tour_calendar'    => isset( $input['tour_calendar'] ) ? sanitize_text_field( $input['tour_calendar'] ) : '',
 		);
 	}
 }
