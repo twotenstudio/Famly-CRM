@@ -71,6 +71,10 @@ Enquiries hold children's health details.
 - Notification emails never contain health details.
 - Enquiries are included in WordPress's Export / Erase Personal Data tools, matched on parent 1's email.
 
+## Emails
+
+All emails share one design: the logo on a coloured band, a heading, a panel of key details and a button where there is something to do. A plain-text version is sent alongside. **Enquiries > Settings > Emails** sets the logo (the site's own logo by default) and the colour behind it, and has a preview and a "send me a test" button. Colours can also be changed with the `fcrm_email_colours` filter.
+
 ## Testing with form-filler tools
 
 The public forms have three spam traps: a hidden field, a four-second minimum before sending, and a limit of 10 submissions an hour per visitor. Form-filler tools trip them, and a tripped hidden field looks like a success but saves nothing. **Enquiries > Settings > Spam protection** switches the traps off for testing; wp-admin shows a warning while they are off.

@@ -279,32 +279,34 @@ class FCRM_Form {
 		if ( $existing ) {
 			/* translators: %s: site name */
 			$subject = sprintf( __( '[%s] Full details received', 'famly-crm' ), $site );
+			$heading = __( 'Full details received', 'famly-crm' );
 			$intro   = __( 'A parent has sent the full details for their enquiry.', 'famly-crm' );
 		} else {
 			/* translators: %s: site name */
 			$subject = sprintf( __( '[%s] New nursery enquiry', 'famly-crm' ), $site );
+			$heading = __( 'New enquiry', 'famly-crm' );
 			$intro   = __( 'A new enquiry has arrived.', 'famly-crm' );
 		}
 
-		$lines = array(
-			$intro,
-			'',
-			! empty( $data['_site'] ) ? __( 'Nursery:', 'famly-crm' ) . ' ' . FCRM_Settings::site_name( $data['_site'] ) : null,
-			__( 'Child:', 'famly-crm' ) . ' ' . trim( $data['child_first_name'] . ' ' . $data['child_last_name'] ),
-			__( 'Parent:', 'famly-crm' ) . ' ' . trim( $data['parent1_first_name'] . ' ' . $data['parent1_last_name'] ),
-			__( 'Desired start:', 'famly-crm' ) . ' ' . ( $data['start_date'] ? wp_date( get_option( 'date_format' ), strtotime( $data['start_date'] . ' 12:00:00' ) ) : '-' ),
+		FCRM_Email::send(
+			$to,
+			$subject,
+			array(
+				'heading'    => $heading,
+				'paragraphs' => array( $intro ),
+				'details'    => array(
+					__( 'Nursery', 'famly-crm' )        => ! empty( $data['_site'] ) ? FCRM_Settings::site_name( $data['_site'] ) : '',
+					__( 'Child', 'famly-crm' )          => trim( $data['child_first_name'] . ' ' . $data['child_last_name'] ),
+					__( 'Parent', 'famly-crm' )         => trim( $data['parent1_first_name'] . ' ' . $data['parent1_last_name'] ),
+					__( 'Email', 'famly-crm' )          => $data['parent1_email'],
+					__( 'Phone', 'famly-crm' )          => $data['parent1_phone'],
+					__( 'Desired start', 'famly-crm' )  => $data['start_date'] ? wp_date( get_option( 'date_format' ), strtotime( $data['start_date'] . ' 12:00:00' ) ) : '',
+					__( 'Days wanted', 'famly-crm' )    => isset( $data['days_per_week'] ) ? $data['days_per_week'] : '',
+					__( 'Preferred days', 'famly-crm' ) => isset( $data['preferred_days'] ) ? $data['preferred_days'] : '',
+				),
+				'button'     => array( __( 'View enquiry', 'famly-crm' ), admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $id ) ),
+			)
 		);
-		if ( ! empty( $data['days_per_week'] ) ) {
-			$lines[] = __( 'Days wanted:', 'famly-crm' ) . ' ' . $data['days_per_week'];
-		}
-		if ( ! empty( $data['preferred_days'] ) ) {
-			$lines[] = __( 'Preferred days:', 'famly-crm' ) . ' ' . $data['preferred_days'];
-		}
-		$lines[] = '';
-		$lines[] = __( 'View it here:', 'famly-crm' );
-		$lines[] = admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $id );
-
-		wp_mail( $to, $subject, implode( "\n", array_filter( $lines, 'is_string' ) ) );
 	}
 
 	/**
@@ -322,17 +324,20 @@ class FCRM_Form {
 		$site    = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		/* translators: %s: site name */
 		$subject = sprintf( __( 'Your registration details for %s', 'famly-crm' ), $site );
-		$body    = sprintf(
-			/* translators: 1: parent first name, 2: child first name, 3: link, 4: site name */
-			__( "Hi %1\$s,\n\nThank you for your enquiry. To get everything ready for %2\$s, please fill in the rest of your details here:\n\n%3\$s\n\nThe link is personal to you, so please don't share it.\n\n%4\$s", 'famly-crm' ),
-			$enquiry->data['parent1_first_name'],
-			$enquiry->data['child_first_name'],
-			$url,
-			$site
+		$content = array(
+			'heading'    => __( 'One more step', 'famly-crm' ),
+			'paragraphs' => array(
+				/* translators: %s: parent first name */
+				sprintf( __( 'Hi %s,', 'famly-crm' ), $enquiry->data['parent1_first_name'] ),
+				/* translators: %s: child first name */
+				sprintf( __( 'Thank you for your enquiry. To get everything ready for %s, please fill in the rest of your details.', 'famly-crm' ), $enquiry->data['child_first_name'] ),
+			),
+			'button'     => array( __( 'Fill in your details', 'famly-crm' ), $url ),
+			'after'      => array( __( 'The link is personal to you, so please don\'t share it.', 'famly-crm' ) ),
 		);
 
-		$mail = apply_filters( 'fcrm_registration_email', compact( 'subject', 'body' ), $enquiry, $url );
-		return wp_mail( $to, $mail['subject'], $mail['body'] );
+		$mail = apply_filters( 'fcrm_registration_email', compact( 'subject', 'content' ), $enquiry, $url );
+		return FCRM_Email::send( $to, $mail['subject'], $mail['content'], array( 'reply_to' => FCRM_Settings::get( 'notify_email' ) ) );
 	}
 
 	/* ---------------------------------------------------------------------

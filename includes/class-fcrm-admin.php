@@ -23,6 +23,8 @@ class FCRM_Admin {
 		add_action( 'admin_post_fcrm_send_tour_link', array( __CLASS__, 'send_tour_link' ) );
 		add_action( 'admin_post_fcrm_cancel_tour', array( __CLASS__, 'cancel_tour' ) );
 		add_action( 'admin_post_fcrm_test_google', array( __CLASS__, 'test_google' ) );
+		add_action( 'admin_post_fcrm_email_preview', array( __CLASS__, 'email_preview' ) );
+		add_action( 'admin_post_fcrm_email_test', array( __CLASS__, 'email_test' ) );
 		add_action( 'admin_post_fcrm_google_connect', array( __CLASS__, 'google_connect' ) );
 		add_action( 'admin_post_fcrm_google_disconnect', array( __CLASS__, 'google_disconnect' ) );
 		// Starting and finishing a sign-in also work without a WordPress login,
@@ -99,6 +101,13 @@ class FCRM_Admin {
 			return;
 		}
 		wp_enqueue_style( 'fcrm-admin', FCRM_URL . 'assets/admin.css', array(), FCRM_VERSION );
+		if ( false !== strpos( $hook, 'fcrm-settings' ) ) {
+			wp_enqueue_media();
+			wp_add_inline_script(
+				'media-editor',
+				"jQuery(function(){var frame;jQuery('#fcrm-email-logo-pick').on('click',function(){if(!frame){frame=wp.media({title:'Email logo',library:{type:'image'},multiple:false});frame.on('select',function(){jQuery('#fcrm-email-logo').val(frame.state().get('selection').first().toJSON().url);});}frame.open();});});"
+			);
+		}
 		wp_add_inline_script(
 			'common',
 			"document.addEventListener('click',function(e){var a=e.target.closest('.fcrm-confirm');if(a&&!window.confirm(a.getAttribute('data-confirm'))){e.preventDefault();}});"
@@ -325,6 +334,31 @@ class FCRM_Admin {
 		FCRM_Google::disconnect( $email );
 		/* translators: %s: email address */
 		self::notice( sprintf( esc_html__( 'Disconnected %s.', 'famly-crm' ), esc_html( $email ) ) );
+		wp_safe_redirect( admin_url( 'admin.php?page=fcrm-settings' ) );
+		exit;
+	}
+
+	/**
+	 * Show the sample email in the browser, with the saved logo and colour.
+	 */
+	public static function email_preview() {
+		self::guard( 'fcrm_email_preview' );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=UTF-8' );
+		echo FCRM_Email::html( __( 'Email preview', 'famly-crm' ), FCRM_Email::sample() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in html().
+		exit;
+	}
+
+	public static function email_test() {
+		self::guard( 'fcrm_email_test' );
+		$to   = wp_get_current_user()->user_email;
+		$sent = FCRM_Email::send( $to, __( 'Famly CRM test email', 'famly-crm' ), FCRM_Email::sample() );
+		if ( $sent ) {
+			/* translators: %s: email address */
+			self::notice( sprintf( esc_html__( 'Test email sent to %s. Check spam if it does not arrive.', 'famly-crm' ), esc_html( $to ) ) );
+		} else {
+			self::notice( __( 'The site could not send the test email. Its mail setup needs checking.', 'famly-crm' ), 'error' );
+		}
 		wp_safe_redirect( admin_url( 'admin.php?page=fcrm-settings' ) );
 		exit;
 	}
@@ -807,6 +841,30 @@ class FCRM_Admin {
 						<th scope="row"><?php esc_html_e( 'Spam protection', 'famly-crm' ); ?></th>
 						<td><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[spam_off]" value="1"<?php checked( $s['spam_off'] ); ?>> <?php esc_html_e( 'Switch off the spam traps (testing only)', 'famly-crm' ); ?></label>
 						<p class="description"><?php esc_html_e( 'The forms normally have a hidden trap field, a short minimum time before sending, and a limit of 10 submissions an hour per visitor. Form-filler tools trip these. Switch them back on before real parents use the forms.', 'famly-crm' ); ?></p></td>
+					</tr>
+				</table>
+
+				<h2><?php esc_html_e( 'Emails', 'famly-crm' ); ?></h2>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="fcrm-email-logo"><?php esc_html_e( 'Logo', 'famly-crm' ); ?></label></th>
+						<td>
+							<input type="url" id="fcrm-email-logo" name="<?php echo esc_attr( $name ); ?>[email_logo]" value="<?php echo esc_attr( $s['email_logo'] ); ?>" class="large-text" placeholder="<?php echo esc_attr( FCRM_Email::logo() ); ?>">
+							<button type="button" class="button" id="fcrm-email-logo-pick"><?php esc_html_e( 'Choose from Media Library', 'famly-crm' ); ?></button>
+							<p class="description"><?php esc_html_e( 'Shown at the top of every email. Leave empty to use the site\'s own logo. A PNG about 440 pixels wide works best.', 'famly-crm' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="fcrm-email-colour"><?php esc_html_e( 'Colour behind the logo', 'famly-crm' ); ?></label></th>
+						<td><input type="color" id="fcrm-email-colour" name="<?php echo esc_attr( $name ); ?>[email_colour]" value="<?php echo esc_attr( $s['email_colour'] ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Check the design', 'famly-crm' ); ?></th>
+						<td>
+							<a class="button" target="_blank" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_email_preview' ), 'fcrm_email_preview' ) ); ?>"><?php esc_html_e( 'Preview', 'famly-crm' ); ?></a>
+							<a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=fcrm_email_test' ), 'fcrm_email_test' ) ); ?>"><?php esc_html_e( 'Send me a test email', 'famly-crm' ); ?></a>
+							<p class="description"><?php esc_html_e( 'Save changes first. Both use a sample tour confirmation.', 'famly-crm' ); ?></p>
+						</td>
 					</tr>
 				</table>
 

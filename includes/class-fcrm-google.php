@@ -362,12 +362,20 @@ class FCRM_Google {
 					$to = FCRM_Settings::get( 'notify_email' );
 					if ( $to ) {
 						$site = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
-						wp_mail(
+						FCRM_Email::send(
 							$to,
 							/* translators: %s: site name */
 							sprintf( __( '[%s] Tour booking has stopped: a calendar needs reconnecting', 'famly-crm' ), $site ),
-							/* translators: 1: email address, 2: settings URL */
-							sprintf( __( "The Google Calendar for %1\$s is no longer connected, so parents cannot book tours online until it is fixed.\n\n%1\$s needs to sign in with Google again, or you can disconnect that calendar:\n%2\$s", 'famly-crm' ), $email, admin_url( 'admin.php?page=fcrm-settings' ) )
+							array(
+								'heading'    => __( 'A calendar needs reconnecting', 'famly-crm' ),
+								'paragraphs' => array(
+									/* translators: %s: email address */
+									sprintf( __( 'The Google Calendar for %s is no longer connected, so parents cannot book tours online until it is fixed.', 'famly-crm' ), $email ),
+									/* translators: %s: email address */
+									sprintf( __( '%s needs to sign in with Google again, or you can disconnect that calendar.', 'famly-crm' ), $email ),
+								),
+								'button'     => array( __( 'Open settings', 'famly-crm' ), admin_url( 'admin.php?page=fcrm-settings' ) ),
+							)
 						);
 					}
 				}

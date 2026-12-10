@@ -38,6 +38,8 @@ class FCRM_Settings {
 			'google_client_id' => '',
 			'google_client_secret' => '',
 			'tour_calendar'    => '',
+			'email_logo'       => '',
+			'email_colour'     => '#ffc55f',
 		);
 	}
 
@@ -170,6 +172,8 @@ class FCRM_Settings {
 			'google_client_id' => isset( $input['google_client_id'] ) ? trim( sanitize_text_field( $input['google_client_id'] ) ) : '',
 			'google_client_secret' => $secret,
 			'tour_calendar'    => isset( $input['tour_calendar'] ) ? sanitize_text_field( $input['tour_calendar'] ) : '',
+			'email_logo'       => isset( $input['email_logo'] ) ? esc_url_raw( trim( $input['email_logo'] ) ) : '',
+			'email_colour'     => isset( $input['email_colour'] ) && preg_match( '/^#[0-9a-f]{6}$/i', $input['email_colour'] ) ? strtolower( $input['email_colour'] ) : '#ffc55f',
 		);
 	}
 }

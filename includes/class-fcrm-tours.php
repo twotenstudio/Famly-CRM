@@ -274,32 +274,37 @@ class FCRM_Tours {
 		if ( $to ) {
 			$site    = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 			$summary = ucfirst( $label . sprintf( __( 'nursery tour: %1$s (%2$s)', 'famly-crm' ), $parent, $d['child_first_name'] ) );
-			$details = implode(
-				"\n",
-				array_filter(
-					array(
-						__( 'When:', 'famly-crm' ) . ' ' . self::format( $start ),
-						$where ? __( 'Where:', 'famly-crm' ) . ' ' . $where : '',
-						'' !== $site_slug ? __( 'Nursery:', 'famly-crm' ) . ' ' . FCRM_Settings::site_name( $site_slug ) : '',
-						__( 'Parent:', 'famly-crm' ) . ' ' . $parent,
-						$d['parent1_phone'] ? __( 'Phone:', 'famly-crm' ) . ' ' . $d['parent1_phone'] : '',
-						__( 'Email:', 'famly-crm' ) . ' ' . $d['parent1_email'],
-						__( 'Child:', 'famly-crm' ) . ' ' . trim( $d['child_first_name'] . ' ' . $d['child_last_name'] ),
-					)
-				)
+			$rows    = array(
+				__( 'When', 'famly-crm' )    => self::format( $start ),
+				__( 'Where', 'famly-crm' )   => $where,
+				__( 'Nursery', 'famly-crm' ) => '' !== $site_slug ? FCRM_Settings::site_name( $site_slug ) : '',
+				__( 'Parent', 'famly-crm' )  => $parent,
+				__( 'Phone', 'famly-crm' )   => $d['parent1_phone'],
+				__( 'Email', 'famly-crm' )   => $d['parent1_email'],
+				__( 'Child', 'famly-crm' )   => trim( $d['child_first_name'] . ' ' . $d['child_last_name'] ),
 			);
+			$plain   = array();
+			foreach ( array_filter( $rows, 'strlen' ) as $label => $value ) {
+				$plain[] = $label . ': ' . $value;
+			}
 			self::mail_with_event(
 				$to,
 				/* translators: 1: site name, 2: date and time */
 				sprintf( __( '[%1$s] Tour booked: %2$s', 'famly-crm' ), $site, self::format( $start ) ),
-				__( 'A tour has been booked and added to the calendar.', 'famly-crm' ) . "\n\n" . $details . "\n\n" . __( 'The attached calendar file is for staff who do not share that calendar.', 'famly-crm' ) . "\n\n" . admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $enquiry->id ),
+				array(
+					'heading'    => __( 'Tour booked', 'famly-crm' ),
+					'paragraphs' => array( __( 'A tour has been booked and added to the calendar.', 'famly-crm' ) ),
+					'details'    => $rows,
+					'button'     => array( __( 'View enquiry', 'famly-crm' ), admin_url( 'admin.php?page=fcrm-enquiries&action=edit&id=' . $enquiry->id ) ),
+					'after'      => array( __( 'The attached calendar file is for staff who do not share that calendar.', 'famly-crm' ) ),
+				),
 				'',
 				'staff-' . $enquiry->id,
 				$start,
 				$end,
 				$summary,
 				$where,
-				$details
+				implode( "\n", $plain )
 			);
 		}
 
@@ -319,25 +324,29 @@ class FCRM_Tours {
 
 		/* translators: %s: site name */
 		$subject = sprintf( __( 'Your tour at %s', 'famly-crm' ), $site );
-		$body    = sprintf(
-			/* translators: 1: parent first name, 2: date and time, 3: location line or empty, 4: site name */
-			__( "Hi %1\$s,\n\nYour tour is booked for %2\$s.%3\$s\n\nIf you need to change or cancel it, please get in touch.\n\nWe look forward to meeting you.\n\n%4\$s", 'famly-crm' ),
-			$enquiry->data['parent1_first_name'],
-			self::format( $start ),
-			$where ? "\n\n" . __( 'Where:', 'famly-crm' ) . ' ' . $where : '',
-			$site
+		$content = array(
+			'heading'    => __( 'Your tour is booked', 'famly-crm' ),
+			'paragraphs' => array(
+				/* translators: %s: parent first name */
+				sprintf( __( 'Hi %s,', 'famly-crm' ), $enquiry->data['parent1_first_name'] ),
+				__( 'Thank you for booking a tour. We look forward to showing you around.', 'famly-crm' ),
+			),
+			'details'    => array(
+				__( 'When', 'famly-crm' )  => self::format( $start ),
+				__( 'Where', 'famly-crm' ) => $where,
+			),
+			'after'      => array( __( 'If you need to change or cancel it, please get in touch.', 'famly-crm' ) ),
 		);
 
-		$mail  = apply_filters( 'fcrm_tour_email', compact( 'subject', 'body' ), $enquiry, $start );
-		$reply = FCRM_Settings::get( 'notify_email' );
+		$mail = apply_filters( 'fcrm_tour_email', compact( 'subject', 'content' ), $enquiry, $start );
 		/* translators: %s: site name */
-		self::mail_with_event( $to, $mail['subject'], $mail['body'], $reply ? array( 'Reply-To: ' . $reply ) : '', 'parent-' . $enquiry->id, $start, $end, sprintf( __( 'Tour at %s', 'famly-crm' ), $site ), $where );
+		self::mail_with_event( $to, $mail['subject'], $mail['content'], FCRM_Settings::get( 'notify_email' ), 'parent-' . $enquiry->id, $start, $end, sprintf( __( 'Tour at %s', 'famly-crm' ), $site ), $where );
 	}
 
 	/**
-	 * Send an email with a calendar file (.ics) attached for one event.
+	 * Send a designed email with a calendar file (.ics) attached for one event.
 	 */
-	private static function mail_with_event( $to, $subject, $body, $headers, $uid, $start, $end, $summary, $where, $description = '' ) {
+	private static function mail_with_event( $to, $subject, $content, $reply_to, $uid, $start, $end, $summary, $where, $description = '' ) {
 		$esc = function ( $text ) {
 			return str_replace( array( '\\', ';', ',', "\n" ), array( '\\\\', '\;', '\,', '\n' ), $text );
 		};
@@ -366,7 +375,7 @@ class FCRM_Tours {
 		$file = trailingslashit( get_temp_dir() ) . 'nursery-tour-' . wp_generate_password( 10, false ) . '.ics';
 		// phpcs:ignore WordPress.WP.AlternativeFunctions
 		$attachments = false !== file_put_contents( $file, $ics ) ? array( $file ) : array();
-		wp_mail( $to, $subject, $body, $headers, $attachments );
+		FCRM_Email::send( $to, $subject, $content, array( 'reply_to' => $reply_to, 'attachments' => $attachments ) );
 		if ( $attachments ) {
 			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		}
@@ -405,15 +414,18 @@ class FCRM_Tours {
 		$site    = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 		/* translators: %s: site name */
 		$subject = sprintf( __( 'Book your tour at %s', 'famly-crm' ), $site );
-		$body    = sprintf(
-			/* translators: 1: parent first name, 2: link, 3: site name */
-			__( "Hi %1\$s,\n\nWe would love to show you around. Choose a time that suits you here:\n\n%2\$s\n\nThe link is personal to you, so please don't share it.\n\n%3\$s", 'famly-crm' ),
-			$enquiry->data['parent1_first_name'],
-			$url,
-			$site
+		$content = array(
+			'heading'    => __( 'Come and see us', 'famly-crm' ),
+			'paragraphs' => array(
+				/* translators: %s: parent first name */
+				sprintf( __( 'Hi %s,', 'famly-crm' ), $enquiry->data['parent1_first_name'] ),
+				__( 'We would love to show you around. Choose a time that suits you.', 'famly-crm' ),
+			),
+			'button'     => array( __( 'Choose a time', 'famly-crm' ), $url ),
+			'after'      => array( __( 'The link is personal to you, so please don\'t share it.', 'famly-crm' ) ),
 		);
-		$mail = apply_filters( 'fcrm_tour_link_email', compact( 'subject', 'body' ), $enquiry, $url );
-		return wp_mail( $to, $mail['subject'], $mail['body'] );
+		$mail = apply_filters( 'fcrm_tour_link_email', compact( 'subject', 'content' ), $enquiry, $url );
+		return FCRM_Email::send( $to, $mail['subject'], $mail['content'], array( 'reply_to' => FCRM_Settings::get( 'notify_email' ) ) );
 	}
 
 	/* ---------------------------------------------------------------------
