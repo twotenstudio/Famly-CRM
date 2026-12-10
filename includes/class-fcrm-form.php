@@ -131,8 +131,11 @@ class FCRM_Form {
 		$type = 'registration' === $post['fcrm_form'] ? 'registration' : 'enquiry';
 		$done = esc_url_raw( add_query_arg( 'fcrm_sent', $type, remove_query_arg( array( 'fcrm_e', 'fcrm_k' ) ) ) ) . '#fcrm-form';
 
+		// Spam traps can be switched off in settings so form-filler tools can be used for testing.
+		$spam_on = ! FCRM_Settings::get( 'spam_off' );
+
 		// Honeypot: bots fill it, people never see it. Tell the bot it worked.
-		if ( ! empty( $post['fcrm_website'] ) ) {
+		if ( $spam_on && ! empty( $post['fcrm_website'] ) ) {
 			wp_safe_redirect( $done );
 			exit;
 		}
@@ -163,9 +166,10 @@ class FCRM_Form {
 			'_billpayer_is'         => $payer,
 			'_parent2_same_address' => $p2_same,
 			'_consent'              => ! empty( $post['fcrm_consent'] ),
+			'_slot'                 => isset( $post['fcrm_slot'] ) ? (int) $post['fcrm_slot'] : 0,
 		);
 
-		if ( ! self::token_ok( isset( $post['fcrm_token'] ) ? $post['fcrm_token'] : '' ) || self::rate_limited() ) {
+		if ( $spam_on && ( ! self::token_ok( isset( $post['fcrm_token'] ) ? $post['fcrm_token'] : '' ) || self::rate_limited() ) ) {
 			self::$errors[ $type ] = array( '_form' => __( 'Sorry, we could not send your form. Please wait a moment and try again.', 'famly-crm' ) );
 			return;
 		}
@@ -229,11 +233,31 @@ class FCRM_Form {
 		self::notify( $id, $data, $type, (bool) $enquiry );
 		do_action( 'fcrm_form_submitted', $id, $data, $type );
 
-		// Offer a tour straight after a new enquiry.
-		if ( 'enquiry' === $type && FCRM_Settings::get( 'tour_after_enquiry' ) && FCRM_Tours::enabled() ) {
-			$tour = FCRM_Tours::url( FCRM_DB::get( $id ), array( 'fcrm_new' => 1 ) );
-			if ( $tour ) {
-				$done = esc_url_raw( $tour ) . '#fcrm-form';
+		if ( 'enquiry' === $type ) {
+			$offer = FCRM_Settings::tour_offer();
+			$slot  = isset( $post['fcrm_slot'] ) ? (int) $post['fcrm_slot'] : 0;
+
+			if ( 'inline' === $offer && $slot && FCRM_Tours::available() ) {
+				// The parent chose a tour time in the form. Check it against the live calendar, then book it.
+				$slots  = FCRM_Tours::slots( true );
+				$booked = ! is_wp_error( $slots ) && in_array( $slot, $slots, true ) ? FCRM_Tours::book( FCRM_DB::get( $id ), $slot ) : false;
+
+				if ( true === $booked ) {
+					$done = esc_url_raw( add_query_arg( array( 'fcrm_sent' => 'enquiry', 'fcrm_tour' => $slot ), remove_query_arg( array( 'fcrm_e', 'fcrm_k' ) ) ) ) . '#fcrm-form';
+				} else {
+					// The enquiry is saved either way. Let them pick another time if there is a page for it.
+					if ( is_wp_error( $booked ) || is_wp_error( $slots ) ) {
+						error_log( 'Famly CRM: ' . ( is_wp_error( $booked ) ? $booked : $slots )->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+					}
+					$tour = FCRM_Tours::enabled() ? FCRM_Tours::url( FCRM_DB::get( $id ), array( 'fcrm_new' => 1, 'fcrm_gone' => 1 ) ) : '';
+					$done = $tour ? esc_url_raw( $tour ) . '#fcrm-form' : esc_url_raw( add_query_arg( array( 'fcrm_sent' => 'enquiry', 'fcrm_tour' => 'no' ), remove_query_arg( array( 'fcrm_e', 'fcrm_k' ) ) ) ) . '#fcrm-form';
+				}
+			} elseif ( 'after' === $offer && FCRM_Tours::enabled() ) {
+				// Offer a tour straight after a new enquiry.
+				$tour = FCRM_Tours::url( FCRM_DB::get( $id ), array( 'fcrm_new' => 1 ) );
+				if ( $tour ) {
+					$done = esc_url_raw( $tour ) . '#fcrm-form';
+				}
 			}
 		}
 
@@ -336,7 +360,15 @@ class FCRM_Form {
 		ob_start();
 		self::open( 'enquiry' );
 		if ( self::was_sent( 'enquiry' ) ) {
-			return self::message( FCRM_Settings::get( 'success_message' ) );
+			$thanks = FCRM_Settings::get( 'success_message' );
+			$tour   = isset( $_GET['fcrm_tour'] ) ? sanitize_key( $_GET['fcrm_tour'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+			if ( 'no' === $tour ) {
+				$thanks .= ' ' . __( 'The tour time you chose had just been taken, so we will be in touch to arrange one.', 'famly-crm' );
+			} elseif ( ctype_digit( $tour ) && (int) $tour > time() ) {
+				/* translators: %s: date and time */
+				$thanks .= ' ' . sprintf( __( 'Your tour is booked for %s, and we have emailed you the details.', 'famly-crm' ), FCRM_Tours::format( (int) $tour ) );
+			}
+			return self::message( $thanks );
 		}
 
 		self::form_start( 'enquiry' );
@@ -347,6 +379,26 @@ class FCRM_Form {
 			}
 			echo '</div></fieldset>';
 		}
+		// Tour times inside the form, when that is how tours are offered.
+		if ( 'inline' === FCRM_Settings::tour_offer() && FCRM_Tours::available() ) {
+			$slots = FCRM_Tours::slots();
+			if ( is_wp_error( $slots ) ) {
+				error_log( 'Famly CRM: ' . $slots->get_error_message() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+			} elseif ( $slots ) {
+				$chosen = (int) self::value( 'enquiry', '_slot', 0 );
+				echo '<fieldset class="fcrm-group fcrm-group--tour"><legend>' . esc_html__( 'Book a tour', 'famly-crm' ) . '</legend>';
+				/* translators: %d: tour length in minutes */
+				printf( '<p class="fcrm-hint">%s</p>', esc_html( sprintf( __( 'Come and see us. Tours take about %d minutes. Choose a time, or leave it for now.', 'famly-crm' ), FCRM_Tours::length() ) ) );
+				printf(
+					'<div class="fcrm-slots fcrm-slots--none"><span class="fcrm-slot"><input type="radio" name="fcrm_slot" id="fcrm-slot-0" value="0"%s><label for="fcrm-slot-0">%s</label></span></div>',
+					checked( in_array( $chosen, $slots, true ), false, false ),
+					esc_html__( 'I will arrange a tour later', 'famly-crm' )
+				);
+				echo FCRM_Tours::picker( $slots, $chosen, false ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in picker().
+				echo '</fieldset>';
+			}
+		}
+
 		self::form_end( 'enquiry', __( 'Send enquiry', 'famly-crm' ) );
 
 		echo '</div>';
@@ -447,7 +499,9 @@ class FCRM_Form {
 			printf( '<input type="hidden" name="fcrm_site" value="%s">', esc_attr( self::$site ) );
 		}
 		printf( '<input type="hidden" name="fcrm_token" value="%s">', esc_attr( self::token( time() ) ) );
-		echo '<p class="fcrm-hp" aria-hidden="true"><label>Website <input type="text" name="fcrm_website" tabindex="-1" autocomplete="off"></label></p>';
+		if ( ! FCRM_Settings::get( 'spam_off' ) ) {
+			echo '<p class="fcrm-hp" aria-hidden="true"><label>Website <input type="text" name="fcrm_website" tabindex="-1" autocomplete="off"></label></p>';
+		}
 	}
 
 	private static function form_end( $type, $button ) {

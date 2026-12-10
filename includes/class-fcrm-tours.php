@@ -28,6 +28,44 @@ class FCRM_Tours {
 		return (int) FCRM_Settings::get( 'tour_page' ) && FCRM_Google::configured();
 	}
 
+	/**
+	 * Whether there is a calendar to book against at all. Enough for tour
+	 * times inside the enquiry form; personal links also need a tour page.
+	 */
+	public static function available() {
+		return FCRM_Google::configured();
+	}
+
+	/**
+	 * The tour times as a list of choices, grouped by day.
+	 *
+	 * @param int[] $slots    Start times.
+	 * @param int   $selected The time already chosen, if any.
+	 * @param bool  $required Whether one must be picked.
+	 */
+	public static function picker( $slots, $selected = 0, $required = true ) {
+		$by_day = array();
+		foreach ( $slots as $slot ) {
+			$by_day[ wp_date( 'Y-m-d', $slot ) ][] = $slot;
+		}
+
+		$html = '<div class="fcrm-days">';
+		foreach ( $by_day as $slots_today ) {
+			$html .= '<div class="fcrm-day"><h4 class="fcrm-day__name">' . esc_html( wp_date( 'l j F', $slots_today[0] ) ) . '</h4><div class="fcrm-slots">';
+			foreach ( $slots_today as $slot ) {
+				$html .= sprintf(
+					'<span class="fcrm-slot"><input type="radio" name="fcrm_slot" id="fcrm-slot-%1$d" value="%1$d"%2$s%3$s><label for="fcrm-slot-%1$d">%4$s</label></span>',
+					(int) $slot,
+					checked( (int) $selected, (int) $slot, false ),
+					$required ? ' required' : '',
+					esc_html( wp_date( get_option( 'time_format' ), $slot ) )
+				);
+			}
+			$html .= '</div></div>';
+		}
+		return $html . '</div>';
+	}
+
 	public static function length() {
 		$length = (int) FCRM_Settings::get( 'tour_length' );
 		return in_array( $length, array( 15, 30, 60 ), true ) ? $length : 30;
@@ -391,13 +429,11 @@ class FCRM_Tours {
 			return '<div id="fcrm-form" class="fcrm fcrm--tour">' . $thanks . sprintf( '<p class="fcrm-alert" role="status">%s</p></div>', esc_html( $text ) );
 		}
 
-		$by_day = array();
-		foreach ( $slots as $slot ) {
-			$by_day[ wp_date( 'Y-m-d', $slot ) ][] = $slot;
-		}
-
 		ob_start();
 		echo '<div id="fcrm-form" class="fcrm fcrm--tour">' . $thanks; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		if ( ! self::$error && ! empty( $_GET['fcrm_gone'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			self::$error = __( 'Sorry, the tour time you chose has just been taken. Please choose another.', 'famly-crm' );
+		}
 		if ( self::$error ) {
 			printf( '<p class="fcrm-alert" role="alert">%s</p>', esc_html( self::$error ) );
 		}
@@ -414,19 +450,7 @@ class FCRM_Tours {
 					printf( esc_html__( 'Come and see us. Tours take about %d minutes. Choose a time that suits you.', 'famly-crm' ), (int) self::length() );
 					?>
 				</p>
-				<?php foreach ( $by_day as $slots_today ) : ?>
-					<div class="fcrm-day">
-						<h4 class="fcrm-day__name"><?php echo esc_html( wp_date( 'l j F', $slots_today[0] ) ); ?></h4>
-						<div class="fcrm-slots">
-							<?php foreach ( $slots_today as $slot ) : ?>
-								<span class="fcrm-slot">
-									<input type="radio" name="fcrm_slot" id="fcrm-slot-<?php echo (int) $slot; ?>" value="<?php echo (int) $slot; ?>" required>
-									<label for="fcrm-slot-<?php echo (int) $slot; ?>"><?php echo esc_html( wp_date( get_option( 'time_format' ), $slot ) ); ?></label>
-								</span>
-							<?php endforeach; ?>
-						</div>
-					</div>
-				<?php endforeach; ?>
+				<?php echo self::picker( $slots ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in picker(). ?>
 			</fieldset>
 			<p class="fcrm-actions"><button type="submit" class="fcrm-submit"><?php esc_html_e( 'Book tour', 'famly-crm' ); ?></button></p>
 		</form>

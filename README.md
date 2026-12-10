@@ -48,6 +48,8 @@ If someone later withdraws access, tours stop being offered until they sign in a
 
 ### Tour settings
 
+Tours can be offered in three ways (**Offer tours** in settings): inside the enquiry form, where picking a time is optional; on the tour page straight after the enquiry is sent; or only by a link staff send.
+
 Tour length is 15, 30 or 60 minutes. The days and hours in settings are outer limits; inside them a time is offered whenever the calendars are free. With more than one calendar connected, choose which one tours are added to.
 
 The parent gets a confirmation email with a calendar file. Staff can cancel a tour from the enquiry, which removes it from the calendar.
@@ -68,6 +70,10 @@ Enquiries hold children's health details.
 - Only administrators can see enquiries. Use the `fcrm_capability` filter to change that.
 - Notification emails never contain health details.
 - Enquiries are included in WordPress's Export / Erase Personal Data tools, matched on parent 1's email.
+
+## Testing with form-filler tools
+
+The public forms have three spam traps: a hidden field, a four-second minimum before sending, and a limit of 10 submissions an hour per visitor. Form-filler tools trip them, and a tripped hidden field looks like a success but saves nothing. **Enquiries > Settings > Spam protection** switches the traps off for testing; wp-admin shows a warning while they are off.
 
 ## Styling
 

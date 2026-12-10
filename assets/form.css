@@ -117,3 +117,7 @@
 .fcrm-slot label { display: block; min-width: 84px; padding: 11px 18px 10px; border: 2px solid var(--fcrm-ink); border-radius: 50px; background: #fff; font-size: 15px; line-height: 1; text-align: center; cursor: pointer; transition: background .2s; }
 .fcrm-slot input:checked + label { background: var(--fcrm-accent); font-weight: 700; }
 .fcrm-slot input:focus-visible + label { outline: 2px solid var(--fcrm-ink); outline-offset: 2px; }
+
+/* Tour times inside the enquiry form. */
+.fcrm-group--tour .fcrm-days { max-height: 440px; overflow-y: auto; padding: 4px 4px 0; margin: 18px -4px 0; }
+.fcrm-slots--none .fcrm-slot label { min-width: 0; }

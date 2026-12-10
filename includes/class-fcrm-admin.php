@@ -55,6 +55,14 @@ class FCRM_Admin {
 	}
 
 	private static function show_notice() {
+		if ( FCRM_Settings::get( 'spam_off' ) ) {
+			printf(
+				'<div class="notice notice-warning"><p>%s <a href="%s">%s</a></p></div>',
+				esc_html__( 'Spam protection on the enquiry forms is switched off for testing.', 'famly-crm' ),
+				esc_url( admin_url( 'admin.php?page=fcrm-settings' ) ),
+				esc_html__( 'Switch it back on', 'famly-crm' )
+			);
+		}
 		foreach ( FCRM_Google::accounts() as $account ) {
 			if ( ! empty( $account['broken'] ) ) {
 				printf(
@@ -795,6 +803,11 @@ class FCRM_Admin {
 						<th scope="row"><label for="fcrm-success"><?php esc_html_e( 'Enquiry thank-you message', 'famly-crm' ); ?></label></th>
 						<td><textarea id="fcrm-success" name="<?php echo esc_attr( $name ); ?>[success_message]" rows="2" class="large-text"><?php echo esc_textarea( $s['success_message'] ); ?></textarea></td>
 					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Spam protection', 'famly-crm' ); ?></th>
+						<td><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[spam_off]" value="1"<?php checked( $s['spam_off'] ); ?>> <?php esc_html_e( 'Switch off the spam traps (testing only)', 'famly-crm' ); ?></label>
+						<p class="description"><?php esc_html_e( 'The forms normally have a hidden trap field, a short minimum time before sending, and a limit of 10 submissions an hour per visitor. Form-filler tools trip these. Switch them back on before real parents use the forms.', 'famly-crm' ); ?></p></td>
+					</tr>
 				</table>
 
 				<h2><?php esc_html_e( 'Tours', 'famly-crm' ); ?></h2>
@@ -817,9 +830,15 @@ class FCRM_Admin {
 						</td>
 					</tr>
 					<tr>
-						<th scope="row"><?php esc_html_e( 'After an enquiry', 'famly-crm' ); ?></th>
-						<td><label><input type="checkbox" name="<?php echo esc_attr( $name ); ?>[tour_after_enquiry]" value="1"<?php checked( $s['tour_after_enquiry'] ); ?>> <?php esc_html_e( 'Take the parent straight to tour booking', 'famly-crm' ); ?></label>
-						<p class="description"><?php esc_html_e( 'Whether this is on or off, staff can email a booking link from any enquiry.', 'famly-crm' ); ?></p></td>
+						<th scope="row"><label for="fcrm-tour-offer"><?php esc_html_e( 'Offer tours', 'famly-crm' ); ?></label></th>
+						<td>
+							<select id="fcrm-tour-offer" name="<?php echo esc_attr( $name ); ?>[tour_offer]">
+								<option value="inline"<?php selected( 'inline', FCRM_Settings::tour_offer() ); ?>><?php esc_html_e( 'Inside the enquiry form', 'famly-crm' ); ?></option>
+								<option value="after"<?php selected( 'after', FCRM_Settings::tour_offer() ); ?>><?php esc_html_e( 'On the tour page, straight after the enquiry is sent', 'famly-crm' ); ?></option>
+								<option value="link"<?php selected( 'link', FCRM_Settings::tour_offer() ); ?>><?php esc_html_e( 'Only by a link staff send', 'famly-crm' ); ?></option>
+							</select>
+							<p class="description"><?php esc_html_e( 'Inside the form, choosing a time is optional for the parent. Whichever you pick, staff can email a booking link from any enquiry.', 'famly-crm' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="fcrm-tour-length"><?php esc_html_e( 'Tour length', 'famly-crm' ); ?></label></th>

@@ -24,6 +24,8 @@ class FCRM_Settings {
 			'sites'            => '',
 			'tour_page'        => 0,
 			'tour_after_enquiry' => 1,
+			'tour_offer'       => '',
+			'spam_off'         => 0,
 			'tour_length'      => 30,
 			'tour_weekdays'    => array( 1, 2, 3, 4, 5 ),
 			'tour_from'        => '09:00',
@@ -93,6 +95,21 @@ class FCRM_Settings {
 		return ucwords( str_replace( array( '-', '_' ), ' ', (string) $slug ) );
 	}
 
+	/**
+	 * How parents are offered a tour:
+	 *  - inline: tour times are part of the enquiry form itself.
+	 *  - after:  the parent is taken to the tour page once the enquiry is sent.
+	 *  - link:   only when staff send a booking link.
+	 */
+	public static function tour_offer() {
+		$offer = (string) self::get( 'tour_offer' );
+		if ( in_array( $offer, array( 'inline', 'after', 'link' ), true ) ) {
+			return $offer;
+		}
+		// Sites set up before this choice existed had a single on/off switch.
+		return self::get( 'tour_after_enquiry' ) ? 'after' : 'link';
+	}
+
 	public static function sanitize( $input ) {
 		$input = (array) $input;
 		$email = isset( $input['notify_email'] ) ? sanitize_email( $input['notify_email'] ) : '';
@@ -138,7 +155,9 @@ class FCRM_Settings {
 			'github_token'     => $token,
 			'sites'            => isset( $input['sites'] ) ? sanitize_textarea_field( $input['sites'] ) : '',
 			'tour_page'        => isset( $input['tour_page'] ) ? absint( $input['tour_page'] ) : 0,
-			'tour_after_enquiry' => empty( $input['tour_after_enquiry'] ) ? 0 : 1,
+			'tour_after_enquiry' => isset( $input['tour_offer'] ) && 'after' === $input['tour_offer'] ? 1 : 0,
+			'tour_offer'       => isset( $input['tour_offer'] ) && in_array( $input['tour_offer'], array( 'inline', 'after', 'link' ), true ) ? $input['tour_offer'] : 'after',
+			'spam_off'         => empty( $input['spam_off'] ) ? 0 : 1,
 			'tour_length'      => in_array( $length, array( 15, 30, 60 ), true ) ? $length : 30,
 			'tour_weekdays'    => isset( $input['tour_weekdays'] ) ? array_values( array_intersect( array( 1, 2, 3, 4, 5, 6, 7 ), array_map( 'intval', (array) $input['tour_weekdays'] ) ) ) : array(),
 			'tour_from'        => $time( 'tour_from', '09:00' ),
