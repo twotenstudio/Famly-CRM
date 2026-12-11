@@ -37,33 +37,111 @@ class FCRM_Tours {
 	}
 
 	/**
-	 * The tour times as a list of choices, grouped by day.
+	 * The tour time chooser: a strip of days for one week at a time, with
+	 * arrows to change week, and the chosen day's times underneath.
+	 *
+	 * Without JavaScript every day and its times are simply listed.
 	 *
 	 * @param int[] $slots    Start times.
 	 * @param int   $selected The time already chosen, if any.
 	 * @param bool  $required Whether one must be picked.
 	 */
 	public static function picker( $slots, $selected = 0, $required = true ) {
+		$zone   = wp_timezone();
 		$by_day = array();
 		foreach ( $slots as $slot ) {
 			$by_day[ wp_date( 'Y-m-d', $slot ) ][] = $slot;
 		}
+		if ( ! $by_day ) {
+			return '';
+		}
 
-		$html = '<div class="fcrm-days">';
-		foreach ( $by_day as $slots_today ) {
-			$html .= '<div class="fcrm-day"><h4 class="fcrm-day__name">' . esc_html( wp_date( 'l j F', $slots_today[0] ) ) . '</h4><div class="fcrm-slots">';
-			foreach ( $slots_today as $slot ) {
+		$weekdays = array_map( 'intval', (array) FCRM_Settings::get( 'tour_weekdays' ) );
+		$weekdays = $weekdays ? $weekdays : array( 1, 2, 3, 4, 5 );
+		$today    = wp_date( 'Y-m-d' );
+		$dates    = array_keys( $by_day );
+		$monday   = ( new DateTimeImmutable( $dates[0], $zone ) )->modify( 'monday this week' );
+		$last     = new DateTimeImmutable( end( $dates ), $zone );
+
+		$html = sprintf(
+			'<div class="fcrm-picker" data-fcrm-picker style="--fcrm-day-count:%d"><div class="fcrm-picker__nav"><button type="button" class="fcrm-picker__arrow" data-fcrm-prev aria-label="%s">&larr;</button><span class="fcrm-picker__week" aria-live="polite"></span><button type="button" class="fcrm-picker__arrow" data-fcrm-next aria-label="%s">&rarr;</button></div>',
+			count( $weekdays ),
+			esc_attr__( 'Earlier week', 'famly-crm' ),
+			esc_attr__( 'Later week', 'famly-crm' )
+		);
+
+		for ( $week = $monday; $week <= $last; $week = $week->modify( '+7 days' ) ) {
+			$days = array();
+			foreach ( $weekdays as $n ) {
+				$days[] = $week->modify( '+' . ( $n - 1 ) . ' days' );
+			}
+			// A week with nothing free (a holiday, say) is skipped.
+			$free = array_filter(
+				$days,
+				function ( $day ) use ( $by_day ) {
+					return isset( $by_day[ $day->format( 'Y-m-d' ) ] );
+				}
+			);
+			if ( ! $free ) {
+				continue;
+			}
+
+			$from  = reset( $days );
+			$to    = end( $days );
+			$label = $from->format( 'n' ) === $to->format( 'n' )
+				? wp_date( 'j', $from->getTimestamp() ) . ' – ' . wp_date( 'j F', $to->getTimestamp() )
+				: wp_date( 'j M', $from->getTimestamp() ) . ' – ' . wp_date( 'j M', $to->getTimestamp() );
+
+			$html .= sprintf( '<div class="fcrm-week" data-fcrm-week data-label="%s"><div class="fcrm-week__days">', esc_attr( $label ) );
+			foreach ( $days as $day ) {
+				$date  = $day->format( 'Y-m-d' );
+				$count = isset( $by_day[ $date ] ) ? count( $by_day[ $date ] ) : 0;
+				if ( $count ) {
+					/* translators: %d: number of free tour times */
+					$note = sprintf( _n( '%d time', '%d times', $count, 'famly-crm' ), $count );
+				} else {
+					$note = $date > $today ? __( 'Full', 'famly-crm' ) : '';
+				}
 				$html .= sprintf(
-					'<span class="fcrm-slot"><input type="radio" name="fcrm_slot" id="fcrm-slot-%1$d" value="%1$d"%2$s%3$s><label for="fcrm-slot-%1$d">%4$s</label></span>',
-					(int) $slot,
-					checked( (int) $selected, (int) $slot, false ),
-					$required ? ' required' : '',
-					esc_html( wp_date( get_option( 'time_format' ), $slot ) )
+					'<button type="button" class="fcrm-daybtn" data-fcrm-day="%s"%s><span class="fcrm-daybtn__w">%s</span><span class="fcrm-daybtn__n">%s</span><span class="fcrm-daybtn__note">%s</span></button>',
+					esc_attr( $date ),
+					$count ? '' : ' disabled',
+					esc_html( wp_date( 'D', $day->getTimestamp() ) ),
+					esc_html( wp_date( 'j', $day->getTimestamp() ) ),
+					esc_html( $note )
 				);
 			}
-			$html .= '</div></div>';
+			$html .= '</div>';
+
+			foreach ( $days as $day ) {
+				$date = $day->format( 'Y-m-d' );
+				if ( ! isset( $by_day[ $date ] ) ) {
+					continue;
+				}
+				$name  = wp_date( 'l j F', $by_day[ $date ][0] );
+				$html .= sprintf( '<div class="fcrm-day" data-fcrm-times="%s"><h4 class="fcrm-day__name">%s</h4><div class="fcrm-slots">', esc_attr( $date ), esc_html( $name ) );
+				foreach ( $by_day[ $date ] as $slot ) {
+					$time  = wp_date( get_option( 'time_format' ), $slot );
+					$html .= sprintf(
+						'<span class="fcrm-slot"><input type="radio" name="fcrm_slot" id="fcrm-slot-%1$d" value="%1$d" data-fcrm-label="%5$s"%2$s%3$s><label for="fcrm-slot-%1$d">%4$s</label></span>',
+						(int) $slot,
+						checked( (int) $selected, (int) $slot, false ),
+						$required ? ' required' : '',
+						esc_html( $time ),
+						/* translators: 1: day, 2: time */
+						esc_attr( sprintf( __( '%1$s at %2$s', 'famly-crm' ), $name, $time ) )
+					);
+				}
+				$html .= '</div></div>';
+			}
+			$html .= '</div>';
 		}
-		return $html . '</div>';
+
+		return $html . sprintf(
+			'<p class="fcrm-picker__summary" data-fcrm-summary data-empty="%s" data-missing="%s" aria-live="polite"></p></div>',
+			esc_attr__( 'No time chosen yet', 'famly-crm' ),
+			esc_attr__( 'Please choose a time.', 'famly-crm' )
+		);
 	}
 
 	public static function length() {
@@ -434,6 +512,7 @@ class FCRM_Tours {
 
 	public static function shortcode() {
 		wp_enqueue_style( 'fcrm-form', FCRM_URL . 'assets/form.css', array(), FCRM_VERSION );
+		wp_enqueue_script( 'fcrm-form', FCRM_URL . 'assets/form.js', array(), FCRM_VERSION, true );
 
 		$say = function ( $text, $class = 'fcrm-success' ) {
 			return sprintf( '<div id="fcrm-form" class="fcrm fcrm--tour"><p class="%s" role="status">%s</p></div>', esc_attr( $class ), esc_html( $text ) );
@@ -489,7 +568,7 @@ class FCRM_Tours {
 				<p class="fcrm-hint">
 					<?php
 					/* translators: %d: tour length in minutes */
-					printf( esc_html__( 'Come and see us. Tours take about %d minutes. Choose a time that suits you.', 'famly-crm' ), (int) self::length() );
+					printf( esc_html__( 'Come and see us. Tours take about %d minutes. Pick a day, then a time.', 'famly-crm' ), (int) self::length() );
 					?>
 				</p>
 				<?php echo self::picker( $slots ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in picker(). ?>

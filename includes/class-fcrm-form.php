@@ -396,7 +396,7 @@ class FCRM_Form {
 				$chosen = (int) self::value( 'enquiry', '_slot', 0 );
 				echo '<fieldset class="fcrm-group fcrm-group--tour"><legend>' . esc_html__( 'Book a tour', 'famly-crm' ) . '</legend>';
 				/* translators: %d: tour length in minutes */
-				printf( '<p class="fcrm-hint">%s</p>', esc_html( sprintf( __( 'Come and see us. Tours take about %d minutes. Choose a time, or leave it for now.', 'famly-crm' ), FCRM_Tours::length() ) ) );
+				printf( '<p class="fcrm-hint">%s</p>', esc_html( sprintf( __( 'Come and see us. Tours take about %d minutes. Pick a day, then a time, or leave it for now.', 'famly-crm' ), FCRM_Tours::length() ) ) );
 				printf(
 					'<div class="fcrm-slots fcrm-slots--none"><span class="fcrm-slot"><input type="radio" name="fcrm_slot" id="fcrm-slot-0" value="0"%s><label for="fcrm-slot-0">%s</label></span></div>',
 					checked( in_array( $chosen, $slots, true ), false, false ),

@@ -108,16 +108,49 @@
 	.fcrm-form legend { font-size: 20px; }
 }
 
-/* Tour times. */
+/* Tour times: a strip of days for the week, then that day's times. */
+.fcrm-picker { margin: 6px 0 0; }
+.fcrm-picker__nav { display: none; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 16px; }
+.fcrm-picker__week { font-family: var(--fcrm-label-font); font-size: 20px; font-weight: 700; text-align: center; }
+.fcrm-picker__arrow { width: 46px; height: 46px; flex: none; padding: 0; border: 2px solid var(--fcrm-ink); border-radius: 50%; background: #fff; color: var(--fcrm-ink); font: 400 20px/1 var(--fcrm-body-font); cursor: pointer; }
+.fcrm-picker__arrow:disabled { opacity: .3; cursor: default; }
+.fcrm-week__days { display: none; grid-template-columns: repeat(var(--fcrm-day-count, 5), minmax(0, 1fr)); gap: 10px; margin: 0 0 24px; }
+.fcrm-daybtn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 12px 2px 11px; border: 2px solid var(--fcrm-ink); border-radius: 22px; background: #fff; color: var(--fcrm-ink); font-family: var(--fcrm-body-font); cursor: pointer; transition: background .2s; }
+.fcrm-daybtn__w { font-size: 14px; font-weight: 600; line-height: 1.3; }
+.fcrm-daybtn__n { font-family: var(--fcrm-label-font); font-size: 28px; font-weight: 700; line-height: 1.1; }
+.fcrm-daybtn__note { font-size: 12px; line-height: 1.3; min-height: 1.3em; }
+.fcrm-daybtn[aria-pressed="true"] { background: var(--fcrm-accent); }
+.fcrm-daybtn:disabled { background: transparent; border-color: #d9cdb1; color: #6b6455; cursor: default; }
+.fcrm-daybtn:focus-visible, .fcrm-picker__arrow:focus-visible { outline: 2px solid var(--fcrm-ink); outline-offset: 2px; }
+
 .fcrm-day { margin: 0 0 26px; }
-.fcrm-day__name { font-family: var(--fcrm-label-font); font-size: 18px; font-weight: 700; margin: 0 0 10px; }
-.fcrm-slots { display: flex; flex-wrap: wrap; gap: 10px; }
+.fcrm-day__name { font-family: var(--fcrm-label-font); font-size: 20px; font-weight: 700; margin: 0 0 14px; }
+.fcrm-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
 .fcrm-slot { position: relative; }
 .fcrm-slot input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.fcrm-slot label { display: block; min-width: 84px; padding: 11px 18px 10px; border: 2px solid var(--fcrm-ink); border-radius: 50px; background: #fff; font-size: 15px; line-height: 1; text-align: center; cursor: pointer; transition: background .2s; }
+.fcrm-slot label { display: block; padding: 14px 10px 13px; border: 2px solid var(--fcrm-ink); border-radius: 50px; background: #fff; font-size: 15px; line-height: 1; text-align: center; cursor: pointer; transition: background .2s; }
 .fcrm-slot input:checked + label { background: var(--fcrm-accent); font-weight: 700; }
 .fcrm-slot input:focus-visible + label { outline: 2px solid var(--fcrm-ink); outline-offset: 2px; }
+.fcrm-picker__summary { display: none; margin: 0; padding: 18px 0 0; border-top: 2px solid var(--fcrm-ink); font-size: 15px; }
+.fcrm-picker__summary.is-chosen { font-weight: 700; }
+.fcrm-picker__summary.is-missing { color: var(--fcrm-error); font-weight: 700; }
 
-/* Tour times inside the enquiry form. */
-.fcrm-group--tour .fcrm-days { max-height: 440px; overflow-y: auto; padding: 4px 4px 0; margin: 18px -4px 0; }
-.fcrm-slots--none .fcrm-slot label { min-width: 0; }
+/* With JavaScript: one week and one day at a time. */
+.fcrm-picker--js .fcrm-picker__nav { display: flex; }
+.fcrm-picker--js .fcrm-week__days { display: grid; }
+.fcrm-picker--js .fcrm-picker__summary { display: block; }
+.fcrm-picker--js .fcrm-week[hidden], .fcrm-picker--js .fcrm-day[hidden] { display: none; }
+.fcrm-picker--js .fcrm-day { min-height: 150px; }
+
+/* The "arrange later" choice inside the enquiry form. */
+.fcrm-slots--none { display: block; margin: 0 0 22px; }
+.fcrm-slots--none .fcrm-slot { display: inline-block; }
+.fcrm-slots--none .fcrm-slot label { padding-left: 20px; padding-right: 20px; }
+
+@media (max-width: 480px) {
+	.fcrm-week__days { gap: 6px; }
+	.fcrm-daybtn { border-radius: 16px; padding: 10px 0 9px; }
+	.fcrm-daybtn__n { font-size: 22px; }
+	.fcrm-daybtn__note { font-size: 11px; }
+	.fcrm-slots { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }
+}
